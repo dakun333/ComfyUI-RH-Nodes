@@ -119,6 +119,7 @@ class VRMBGWrapperTests(unittest.TestCase):
         self.work = Path(self.temp.name)
         paths = types.ModuleType('folder_paths'); paths.models_dir = str(self.work / 'models')
         paths.add_model_folder_path = Mock(); paths.get_folder_paths = Mock(return_value=[paths.models_dir])
+        paths.get_filename_list = Mock(return_value=[]); paths.get_full_path = Mock(return_value=None)
         paths.get_temp_directory = lambda: str(self.work)
         mm = types.ModuleType('comfy.model_management')
         for name in ('load_models_gpu', 'unload_model_and_clones', 'soft_empty_cache', 'throw_exception_if_processing_interrupted'):

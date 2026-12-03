@@ -300,6 +300,8 @@ VRMBG文件VIDEO超过1GiB RGB采用逐帧解码+FP32磁盘映射，保留全部
 
 本次验证：真实ComfyUI注册31节点；Native版无原weights/vfms目录，仅用合并checkpoint完成两帧256×256 GPU推理，默认IMAGE及Alpha后处理VIDEO与源插件逐值一致。VRMBG默认/Alpha清理/multilevel/legacy_q四组双帧GPU输出与源一致；原生VIDEO帧率和音频、透明qtrle MOV及Alpha16回读、预览载荷通过。检查源码和wheel均无新增权重。全新环境下载转换及长视频/浏览器预览未做本次端到端验证，源记录不替代这些检查。
 
+**1.10.1 修复：**VRMBG3 加载器现在动态读取 ComfyUI `checkpoints` 的文件列表和路径解析，支持 `extra_model_paths.yaml` 中的外部模型目录、子目录及文件链接，并保留旧 VRMBG3 路径。裸文件名仅在子目录匹配唯一时自动定位；重名时选择完整子路径。模型列表、加载和 `IS_CHANGED` 使用相同路径规则，详见 [VRMBG说明](vrmbg3_v6/README.md)。
+
 ## 验证
 
 使用 ComfyUI 的 Python 并在仓库目录运行：

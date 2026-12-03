@@ -33,6 +33,8 @@ def main():
             "--base-directory",
             str(work),
         ]
+        import comfy.options
+        comfy.options.enable_args_parsing()
         spec = importlib.util.spec_from_file_location(
             "comfyui_rh_nodes_integration",
             ROOT / "__init__.py",
@@ -79,6 +81,31 @@ def main():
         import folder_paths
         import torch
 
+        from utils.extra_config import load_extra_path_config
+        loader = package.NODE_CLASS_MAPPINGS["VRMBG3V6Loader"]
+        vrmbg = importlib.import_module(package.__name__ + ".vrmbg3_v6.nodes")
+        loader.INPUT_TYPES()  # Populate the native file-list cache before adding paths.
+        external = work / "external-model-drive"
+        checkpoint = external / "matting" / vrmbg.DEFAULT_MODEL_NAME
+        checkpoint.parent.mkdir(parents=True)
+        checkpoint.write_bytes(b"path resolution test only, not model weights")
+        config = work / "extra_model_paths.yaml"
+        config.write_text(
+            "shared_models:\n  base_path: external-model-drive\n  checkpoints: .\n",
+            encoding="utf-8",
+        )
+        load_extra_path_config(str(config))
+        relative_name = "matting/" + checkpoint.name
+        fields = loader.INPUT_TYPES()["required"]["model_name"]
+        if fields[1]["default"] != relative_name or relative_name not in fields[0]:
+            raise RuntimeError("VRMBG3 did not discover the extra checkpoints path")
+        if loader().load()[0].path != checkpoint.resolve():
+            raise RuntimeError("VRMBG3 old bare filename did not resolve in the extra path")
+        if loader().load(relative_name)[0].path != Path(folder_paths.get_full_path("checkpoints", relative_name)).resolve():
+            raise RuntimeError("VRMBG3 does not match native checkpoints resolution")
+        if loader.IS_CHANGED(checkpoint.name) != (checkpoint.stat().st_size, checkpoint.stat().st_mtime_ns):
+            raise RuntimeError("VRMBG3 cache identity does not match the resolved checkpoint")
+
         yy, xx = np.mgrid[:160, :192]
         direction = np.array([.3, -.6, .8]); direction /= np.linalg.norm(direction)
         waves = np.cos(2*np.pi*48*xx/192) + .7*np.cos(2*np.pi*48*yy/160)
@@ -113,8 +140,8 @@ def main():
 
         input_directory = work / "input"
         output_directory = work / "output"
-        input_directory.mkdir()
-        output_directory.mkdir()
+        input_directory.mkdir(exist_ok=True)
+        output_directory.mkdir(exist_ok=True)
         folder_paths.set_input_directory(str(input_directory))
         folder_paths.set_output_directory(str(output_directory))
 
@@ -215,8 +242,9 @@ def main():
         print(
             json.dumps(
                 {"registered_nodes": len(registered), "output_written": True,
-                 "standard_transparent_png_roundtrip": True,
-                 "y367_cf1_protected_executed": True}
+                  "standard_transparent_png_roundtrip": True,
+                  "vrmbg_extra_model_paths_resolved": True,
+                  "y367_cf1_protected_executed": True}
             )
         )
 

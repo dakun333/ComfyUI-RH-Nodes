@@ -1,7 +1,7 @@
 """Private VRMBG3 nodes; default localhalo381 ep4. Foreground MASK=1; per-video autoregression, no alpha min/max."""
 from __future__ import annotations
 import contextlib, hashlib, json, math, os, subprocess, threading, time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from fractions import Fraction
 import av
 import cv2
@@ -30,12 +30,10 @@ SOURCE_SHA = {
     "vrmbg3_config.py": "051ce339a8aa419d6e41d08204879b5cc528b7b90d9e665ca05b516a80e2515e",
     "config.json": "833cbc1fdfe95799afa4c070dbeb957ca885cdca5e0a173619d5c3852ccc1c0a",
 }
-# Prefer the shared checkpoints folder; retain previous installation paths.
-MODEL_FOLDER = Path(folder_paths.models_dir) / "checkpoints"
+# Query native checkpoints dynamically; this namespace only holds legacy paths.
 LEGACY_MODEL_FOLDER = Path(folder_paths.models_dir) / "VRMBG3"
 folder_paths.add_model_folder_path("vrmbg3_v6", str(LEGACY_MODEL_FOLDER))
 folder_paths.add_model_folder_path("vrmbg3_v6", str(ROOT / "models"))
-folder_paths.add_model_folder_path("vrmbg3_v6", str(MODEL_FOLDER), is_default=True)
 
 
 def sha256(path):
@@ -115,31 +113,54 @@ class ModelHandle:
         return self.patcher
 
 
+def _model_names():
+    names = set()
+    for category in ("checkpoints", "vrmbg3_v6"):
+        names.update(name.replace("\\", "/") for name in folder_paths.get_filename_list(category)
+                     if name.lower().endswith(".safetensors"))
+    return sorted(names)
+
+
+def _model_path(model_name):
+    name = model_name.replace("\\", "/")
+    if not name or name.startswith("/") or PureWindowsPath(name).drive or ".." in Path(name).parts:
+        raise ValueError("Invalid VRMBG3 model name")
+    for category in ("checkpoints", "vrmbg3_v6"):
+        path = folder_paths.get_full_path(category, name)
+        if path is not None:
+            return Path(path)
+    if "/" not in name:
+        matches = [item for item in _model_names() if item != name and item.rsplit("/", 1)[-1] == name]
+        if len(matches) == 1:
+            return _model_path(matches[0])
+        if len(matches) > 1:
+            raise ValueError("Multiple VRMBG3 files have this name; select the full subfolder path in model_name.")
+    return None
+
+
 class VRMBG3V6Loader:
     @classmethod
     def INPUT_TYPES(cls):
-        paths = []
-        for root in folder_paths.get_folder_paths("vrmbg3_v6"):
-            paths += [str(p.relative_to(root)).replace("\\", "/") for p in Path(root).rglob("*.safetensors")]
-        # Always default to ep4, even if missing: report missing weights rather
-        # than silently substituting an old checkpoint on another machine.
-        names = [DEFAULT_MODEL_NAME] + sorted(set(paths) - {DEFAULT_MODEL_NAME})
-        return {"required": {"model_name": (names, {"default": DEFAULT_MODEL_NAME})}}
+        paths = _model_names()
+        matches = [name for name in paths if name.rsplit("/", 1)[-1] == DEFAULT_MODEL_NAME]
+        default = matches[0] if DEFAULT_MODEL_NAME not in paths and len(matches) == 1 else DEFAULT_MODEL_NAME
+        # Do not silently substitute an old model when the intended ep4 is missing.
+        names = [default] + sorted(set(paths) - {default})
+        return {"required": {"model_name": (names, {"default": default})}}
     RETURN_TYPES = ("VRMBG3_V6_MODEL",)
     RETURN_NAMES = ("model",)
     FUNCTION = "load"
     CATEGORY = "RH-Nodes/matting"
     def load(self, model_name=DEFAULT_MODEL_NAME):
-        for root in folder_paths.get_folder_paths("vrmbg3_v6"):
-            p = (Path(root) / model_name).resolve()
-            if p.is_relative_to(Path(root).resolve()) and p.is_file(): return (ModelHandle(p),)
-        raise FileNotFoundError(f"VRMBG3 weights not found: {model_name}. Place the authorized safetensors file in {MODEL_FOLDER}; weights are not distributed in RH-nodes.")
+        path = _model_path(model_name)
+        if path is not None:
+            return (ModelHandle(path),)
+        searched = folder_paths.get_folder_paths("checkpoints") + folder_paths.get_folder_paths("vrmbg3_v6")
+        raise FileNotFoundError(f"VRMBG3 weights not found: {model_name}. Select the actual filename/subfolder from model_name. Searched: {searched}. Weights are not distributed in RH-nodes.")
     @classmethod
     def IS_CHANGED(cls, model_name):
-        for root in folder_paths.get_folder_paths("vrmbg3_v6"):
-            p = (Path(root) / model_name).resolve()
-            if p.is_relative_to(Path(root).resolve()) and p.is_file(): return (p.stat().st_size, p.stat().st_mtime_ns)
-        return float("nan")
+        path = _model_path(model_name)
+        return (path.stat().st_size, path.stat().st_mtime_ns) if path is not None else float("nan")
 
 
 def alpha_postprocess_inputs():
