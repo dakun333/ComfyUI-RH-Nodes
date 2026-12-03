@@ -14,6 +14,10 @@ RH-nodes独立模块 `vrmbg3_v6/`，分类 `RH-Nodes/matting`，保留五个节�
 
 本仓库与wheel均不包含权重，不使用LFS，不自动从HF下载私有模型。将合法取得的权重单独放入ComfyUI标准 `models/checkpoints/`，在专用VRMBG3加载节点选择；普通SD检查点加载器不能加载它。
 
+**1.10.1 路径修复：**加载器复用 ComfyUI 的 `checkpoints` 文件列表与路径解析，支持 `extra_model_paths.yaml`、外部模型盘、子文件夹和已登记目录中的文件链接；无需复制到默认目录。优先按原生 checkpoints 路径顺序查找，其次兼容旧 VRMBG3 目录。旧工作流的裸文件名在子目录匹配唯一时自动定位，有歧义时选择完整子路径；加载和缓存变化检查使用同一解析器。
+
+本次验证：127项测试通过、1项符号链接测试因Windows权限跳过；真实ComfyUI通过YAML额外路径和子目录解析、31节点注册，并从额外登记目录完成现有ep4权重SHA及strict CPU加载。
+
 - 默认：`localhalo381_epoch004_s000071232.safetensors`，884915952字节；SHA-256 `49cc2001d47d73a3f06000e5a0c39e5a8deed6d5175e80278390199b62c0da06`。
 - 兼容旧：`models/VRMBG3/V6_ep2/v6_epoch002_s000037440.safetensors`，884915840字节；SHA-256 `ed4e58962171ce1043cbc6ee1b7b2e72a1cfe20e7c6ac383d171c40e47640144`。仍兼容模块内models路径，额外模型路径可通过ComfyUI配置登记。
 - strict校验模型身份及固定BRIA结构源码，不接受任意同名模型；旧工作流不会静默改用新checkpoint。
