@@ -258,6 +258,37 @@ class MekajikiUnMult:
         auto_background: bool = True,
     ):
         rgb, input_alpha = self._split_image(image)
+        batch = int(rgb.shape[0])
+        try:
+            from comfy.utils import ProgressBar
+
+            progress = ProgressBar(batch) if batch > 1 else None
+        except ImportError:
+            progress = None
+        rgba_outputs = []
+        alpha_outputs = []
+        for index in range(batch):
+            sample_rgba, sample_alpha = self._apply_sample(
+                rgb[index : index + 1],
+                input_alpha[index : index + 1],
+                black_threshold,
+                dither,
+                auto_background,
+            )
+            rgba_outputs.append(sample_rgba)
+            alpha_outputs.append(sample_alpha)
+            if progress is not None:
+                progress.update(1)
+        return torch.cat(rgba_outputs, dim=0), torch.cat(alpha_outputs, dim=0)
+
+    def _apply_sample(
+        self,
+        rgb: torch.Tensor,
+        input_alpha: torch.Tensor,
+        black_threshold: int,
+        dither: float,
+        auto_background: bool,
+    ):
         if bool(auto_background):
             estimated_background = self._estimate_background(rgb)
         else:

@@ -5,7 +5,9 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 import sys
+import types
 import unittest
+from unittest import mock
 
 import torch
 
@@ -62,6 +64,32 @@ class UnMultTests(unittest.TestCase):
         torch.testing.assert_close(alpha, expected_alpha)
         torch.testing.assert_close(rgba[..., :3], expected_rgb)
         torch.testing.assert_close(rgba[..., 3], alpha)
+
+    def test_progress_bar_advances_once_per_image(self):
+        totals = []
+
+        class ProgressBar:
+            def __init__(self, total):
+                totals.append(total)
+
+            def update(self, amount):
+                totals.append(amount)
+
+        comfy = types.ModuleType("comfy")
+        comfy.utils = types.ModuleType("comfy.utils")
+        comfy.utils.ProgressBar = ProgressBar
+        with mock.patch.dict(
+            sys.modules, {"comfy": comfy, "comfy.utils": comfy.utils}
+        ):
+            self.auto_class().apply(
+                torch.rand((3, 4, 5, 3)), auto_background=False
+            )
+            self.assertEqual(totals, [3, 1, 1, 1])
+            totals.clear()
+            self.auto_class().apply(
+                torch.rand((1, 4, 5, 3)), auto_background=False
+            )
+            self.assertEqual(totals, [])
 
     def test_one_two_three_and_four_channel_inputs(self):
         node = self.auto_class()
