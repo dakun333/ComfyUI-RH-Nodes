@@ -24,7 +24,7 @@ Windows Portable 版通常使用 `..\..\python_embeded\python.exe -m pip install
 | --- | --- | --- |
 | `Reference Color Restore (Occlusion Seam)` | `RH-Nodes/color` | 将 AI 编辑图的颜色还原到对齐的参考图；局部处理物体移除产生的遮挡接缝。 |
 | `Reference Color Restore (Occlusion Seam Advanced) V0` | `RH-Nodes/color` | 保持原 Advanced 节点 ID 与 0805 的最近可信像素/Voronoi 接缝传播行为。 |
-| `Reference Color Restore (Occlusion Seam Advanced) V0.8` | `RH-Nodes/color` | 使用 V1 的可信区域拟合与连续接缝场，但关闭结构化 unchanged 掩码清理，便于直接对比。 |
+| `Reference Color Restore (Occlusion Seam Advanced) V0.8` | `RH-Nodes/color` | 使用 V1 的可信区域拟合与连续接缝场，关闭结构化 unchanged 掩码清理；支持小前景，证据不足时自动输出原 AI 图。 |
 | `Reference Color Restore (Occlusion Seam Advanced) V1` | `RH-Nodes/color` | 完整的可信仿射颜色拟合、结构清理、连续接缝场与校正边缘热力图。 |
 | `🎨 漫画轮廓检测 (Comic Outline)` | `RH-Nodes/comic` | 纯 OpenCV 的漫画/动漫轮廓检测：亮度边缘、LAB 颜色边缘和前景外轮廓融合，无模型下载。 |
 | `BBOX: Mask → 1M Reference Image` | `RH-Nodes/bbox` | 将原图 + 黑白掩码转为约 1M 像素、16 对齐的红框参考图、裁切与元数据。 |
@@ -57,10 +57,12 @@ Windows Portable 版通常使用 `..\..\python_embeded\python.exe -m pip install
 ### Advanced 版本选择
 
 - **V0**：注册 ID 仍为 `CCROcclusionColorRestoreAdvanced`，用于保持既有 Advanced 工作流不变。
-- **V0.8**：保留 V1 的连续加权残差场、热力图和可选 handoff 控制，仅关闭 `structural_unchanged_cleanup`。
+- **V0.8**：保留 V1 的连续加权残差场、热力图和可选 handoff 控制，关闭 `structural_unchanged_cleanup`；支持0.01%小前景和证据不足时自动原图回退。
 - **V1**：默认开启可信区域仿射拟合和多尺度结构清理。比其他颜色还原节点多一个 `generated_correction_edge_heatmap` IMAGE 输出；它显示最终校正场的锐利边缘，红色表示每像素至少约 2 个 RGB 级别的校正梯度，是检查接缝的候选信号而非单独的缺陷判据。
 
 V1 的 `component_internal_handoff` 与 `seam_handoff_smoothing` 默认关闭，便于直接比较连续场结果；只有需要研究独立 unchanged 岛或局部连续场交接时才开启。
+
+**1.10.2：**V0.8 的总前景和单个连通区域比例下限改为0.01%，保留每个区域至少100像素及总前景80%上限。前景不足0.01%（包括未检测到前景）、可信未改变区域不足前景的20%，或 `boundary_guard` 排空前景内部时，该批次项自动输出原 AI RGB 图，不增加开关，其他批次项继续正常还原。保留检测到的前景掩码，其余还原掩码和热力图置零；`report` 标记 `skipped_low_foreground` 或 `skipped_low_similarity` 并说明原因。尺寸/批次错误、前景超过80%、数值拟合失败和内存不足仍会报错。
 
 ## Comic Outline Detect（漫画轮廓）
 

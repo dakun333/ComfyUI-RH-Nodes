@@ -13,6 +13,22 @@ import cv2
 import numpy as np
 
 
+class RestorationEvidenceError(RuntimeError):
+    """Restoration has insufficient foreground evidence for this image."""
+
+    def __init__(self, message: str, foreground: np.ndarray):
+        super().__init__(message)
+        self.foreground = foreground
+
+
+class InsufficientSimilarRegionError(RestorationEvidenceError):
+    status = "skipped_low_similarity"
+
+
+class InsufficientForegroundError(RestorationEvidenceError):
+    status = "skipped_low_foreground"
+
+
 @dataclass(frozen=True)
 class RestorationReport:
     background_rgb: tuple[int, int, int]
@@ -148,6 +164,7 @@ def segment_solid_background(
     threshold: float | None = None,
     border_width: int = 20,
     min_component_fraction: float = 0.0005,
+    minimum_foreground_fraction: float = 0.005,
 ) -> tuple[np.ndarray, tuple[int, int, int], float]:
     """Find sizeable foreground islands on an approximately solid background."""
     u8_rgb = np.clip(np.rint(image * 255.0), 0, 255).astype(np.uint8)
@@ -191,7 +208,13 @@ def segment_solid_background(
             foreground |= labels == label
     foreground = _fill_binary_holes(foreground)
     fraction = float(np.mean(foreground))
-    if fraction < 0.005 or fraction > 0.80:
+    if fraction < minimum_foreground_fraction:
+        raise InsufficientForegroundError(
+            f"Implausible solid-background foreground fraction ({100*fraction:.4f}%); "
+            f"below the {100*minimum_foreground_fraction:.2f}% minimum",
+            foreground,
+        )
+    if fraction > 0.80:
         raise RuntimeError(
             f"Implausible solid-background foreground fraction ({100*fraction:.2f}%); "
             "adjust the background threshold or verify that AI image is connected first"
@@ -1137,6 +1160,8 @@ def restore_reference_colors(
     transition: float = 6.0,
     trusted_fit: bool = False,
     structural_unchanged_cleanup: bool = False,
+    minimum_foreground_fraction: float = 0.005,
+    min_component_fraction: float = 0.0005,
     return_occlusion_masks: bool = False,
     return_diagnostics: bool = False,
 ) -> tuple:
@@ -1152,7 +1177,10 @@ def restore_reference_colors(
     if seam_handoff_silhouette_guard < 0:
         raise ValueError("seam_handoff_silhouette_guard must be non-negative")
     foreground, background_rgb, _ = segment_solid_background(
-        edited, threshold=background_threshold
+        edited,
+        threshold=background_threshold,
+        minimum_foreground_fraction=minimum_foreground_fraction,
+        min_component_fraction=min_component_fraction,
     )
     guard_size = max(1, 2 * boundary_guard + 1)
     interior = cv2.erode(
@@ -1160,6 +1188,12 @@ def restore_reference_colors(
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (guard_size, guard_size)),
     ).astype(bool)
     if trusted_fit:
+        if not np.any(interior):
+            raise InsufficientSimilarRegionError(
+                "No foreground interior remains after boundary_guard; "
+                "too few similar pixels for reference restoration",
+                foreground,
+            )
         transform, fit_threshold = _trusted_affine_fit(
             edited,
             reference,
@@ -1238,9 +1272,10 @@ def restore_reference_colors(
 
     relative_unchanged = float(np.sum(unchanged) / max(1, np.sum(foreground)))
     if relative_unchanged < 0.20:
-        raise RuntimeError(
+        raise InsufficientSimilarRegionError(
             f"Only {100*relative_unchanged:.1f}% of foreground is confidently unchanged; "
-            "refusing reference restoration"
+            "refusing reference restoration",
+            foreground,
         )
     foreground_distance = cv2.distanceTransform(
         foreground.astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE
