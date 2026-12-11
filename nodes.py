@@ -8,7 +8,11 @@ import cv2
 import numpy as np
 import torch
 
-from .algorithm import RestorationReport, restore_reference_colors
+from .algorithm import (
+    RestorationEvidenceError,
+    RestorationReport,
+    restore_reference_colors,
+)
 
 
 CATEGORY = "RH-Nodes/color"
@@ -113,6 +117,7 @@ def _run_batch(
     resize_reference: bool,
     return_seam_heatmap: bool = False,
     include_component_handoff_report: bool = False,
+    pass_through_insufficient_evidence: bool = False,
     **options,
 ):
     edited_batch = _as_image_batch(ai_image, "ai_image")
@@ -159,6 +164,28 @@ def _run_batch(
                 **options,
             )
         except Exception as exc:
+            if pass_through_insufficient_evidence and isinstance(exc, RestorationEvidenceError):
+                corrected_items.append(edited.astype(np.float32))
+                foreground_items.append(exc.foreground.astype(np.float32))
+                for items in (
+                    unchanged_items,
+                    occlusion_core_items,
+                    occlusion_zone_items,
+                    occlusion_compensated_items,
+                ):
+                    items.append(np.zeros(edited.shape[:2], dtype=np.float32))
+                if return_seam_heatmap:
+                    seam_heatmap_items.append(np.zeros(edited.shape, dtype=np.float32))
+                reports.append(
+                    f"Batch item {index}\n"
+                    f"reference_resized: {str(resized).lower()}\n"
+                    f"status: {exc.status}\n"
+                    "fallback: original_ai_image\n"
+                    f"foreground: {100 * np.mean(exc.foreground):.2f}%\n"
+                    f"reason: {exc}\n"
+                    "restoration_masks_and_heatmap: zero (restoration skipped)"
+                )
+                continue
             raise RuntimeError(
                 f"Reference Color Restore (Occlusion) failed at batch item {index}: {exc}"
             ) from exc
@@ -300,6 +327,9 @@ class ReferenceColorRestoreOcclusionAdvanced:
     STRUCTURAL_UNCHANGED_CLEANUP = False
     CONTINUOUS_SEAM_FIELD = False
     INCLUDE_SEAM_HEATMAP = False
+    MINIMUM_FOREGROUND_FRACTION = 0.005
+    MIN_COMPONENT_FRACTION = 0.0005
+    PASS_THROUGH_INSUFFICIENT_EVIDENCE = False
 
     DESCRIPTION = (
         "V0 Advanced Reference Color Restore. seam_residual_blur and seam_bridge_width "
@@ -436,6 +466,9 @@ class ReferenceColorRestoreOcclusionAdvanced:
             resize_reference=resize_reference,
             return_seam_heatmap=self.INCLUDE_SEAM_HEATMAP,
             include_component_handoff_report=self.INCLUDE_SEAM_HEATMAP,
+            pass_through_insufficient_evidence=self.PASS_THROUGH_INSUFFICIENT_EVIDENCE,
+            minimum_foreground_fraction=self.MINIMUM_FOREGROUND_FRACTION,
+            min_component_fraction=self.MIN_COMPONENT_FRACTION,
             max_samples=max_samples,
             background_threshold=(
                 None if background_threshold <= 0 else background_threshold
@@ -521,18 +554,17 @@ class ReferenceColorRestoreOcclusionAdvancedV1(
 class ReferenceColorRestoreOcclusionAdvancedV08(
     ReferenceColorRestoreOcclusionAdvancedV1
 ):
-    """Advanced V1 with only structural unchanged-mask cleanup disabled.
-
-    This is a direct V1 comparison node.  It retains V1's interface,
-    trusted-region affine fit, continuous seam field, correction-edge heatmap,
-    and optional component/seam handoff controls.  The class-level override
-    below is intentionally its sole algorithmic difference from V1.
-    """
+    """V1 restoration without structural cleanup; small-foreground and pass-through support."""
 
     STRUCTURAL_UNCHANGED_CLEANUP = False
+    MINIMUM_FOREGROUND_FRACTION = 0.0001
+    MIN_COMPONENT_FRACTION = 0.0001
+    PASS_THROUGH_INSUFFICIENT_EVIDENCE = True
     DESCRIPTION = (
-        "V0.8 is identical to Advanced V1 except that structural cleanup of "
-        "the safe_unchanged mask is disabled for direct comparison."
+        "V0.8 keeps V1 restoration with structural safe_unchanged cleanup disabled. "
+        "Accepts foreground from 0.01% of the image (minimum 100 pixels per component). "
+        "Automatically passes through the AI image when foreground or unchanged "
+        "evidence is insufficient; report records the reason."
     )
 
 

@@ -161,6 +161,29 @@ def main():
             raise RuntimeError("Destripe returned unexpected batch outputs")
         # Exercise the real standard LoadImage -> destripe -> SaveImage alpha path.
         import nodes as comfy_nodes
+        ai = torch.zeros((1, 96, 96, 3), dtype=torch.float32)
+        ai[:, 24:72, 24:72] = torch.tensor((.2, .5, .8))
+        changed_reference = ai.clone()
+        changed_reference[:, 24:72, 24:72] = torch.tensor((.8, .1, .2))
+        v08 = package.NODE_CLASS_MAPPINGS["CCROcclusionColorRestoreAdvancedV08"]
+        v08_options = {name: field[1]["default"]
+                       for name, field in v08.INPUT_TYPES()["required"].items()
+                       if name not in {"ai_image", "reference_image"}}
+        fallback = v08().restore(ai, changed_reference, **v08_options)
+        if not torch.equal(fallback[0], ai) or "skipped_low_similarity" not in fallback[6]:
+            raise RuntimeError("V0.8 low-similarity bypass did not preserve the AI image")
+        saved_fallback = comfy_nodes.SaveImage().save_images(fallback[0], filename_prefix="v08_fallback/result")
+        fallback_entry = saved_fallback["ui"]["images"][0]
+        if not (output_directory / fallback_entry["subfolder"] / fallback_entry["filename"]).is_file():
+            raise RuntimeError("V0.8 bypass did not continue to downstream SaveImage")
+        blank = torch.zeros_like(ai)
+        foreground_fallback = v08().restore(blank, blank, **v08_options)
+        if not torch.equal(foreground_fallback[0], blank) or "skipped_low_foreground" not in foreground_fallback[6]:
+            raise RuntimeError("V0.8 low-foreground bypass did not preserve the AI image")
+        saved_blank = comfy_nodes.SaveImage().save_images(foreground_fallback[0], filename_prefix="v08_fallback/blank")
+        blank_entry = saved_blank["ui"]["images"][0]
+        if not (output_directory / blank_entry["subfolder"] / blank_entry["filename"]).is_file():
+            raise RuntimeError("V0.8 low-foreground bypass did not continue to downstream SaveImage")
         y, x = np.mgrid[:192, :320]
         color = np.array([.35, -.5, .8]); color /= np.linalg.norm(color)
         transparent = np.empty((192, 320, 4), dtype=np.uint8)
@@ -244,6 +267,8 @@ def main():
                 {"registered_nodes": len(registered), "output_written": True,
                   "standard_transparent_png_roundtrip": True,
                   "vrmbg_extra_model_paths_resolved": True,
+                  "reference_v08_low_similarity_fallback_saved": True,
+                  "reference_v08_low_foreground_fallback_saved": True,
                   "y367_cf1_protected_executed": True}
             )
         )
