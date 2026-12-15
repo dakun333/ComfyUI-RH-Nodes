@@ -161,6 +161,25 @@ def main():
             raise RuntimeError("Destripe returned unexpected batch outputs")
         # Exercise the real standard LoadImage -> destripe -> SaveImage alpha path.
         import nodes as comfy_nodes
+        bbox_image = torch.full((1, 64, 96, 3), .5)
+        bbox_mask = torch.zeros_like(bbox_image)
+        bbox_mask[:, 16:48, 48:80] = 1
+        _, bbox_crop, bbox_info, _, _ = package.NODE_CLASS_MAPPINGS["BBoxMaskToReferenceImage"]().make_reference(
+            bbox_image, bbox_mask, target_area=64 * 96, allow_upscale=False)
+        bbox_outputs = package.NODE_CLASS_MAPPINGS["BBoxRestoreCropToCanvas"]().restore(
+            bbox_crop, bbox_info, background="white")
+        expected_region = torch.zeros((1, 64, 96))
+        expected_region[:, 16:48, 48:80] = 1
+        if not torch.equal(bbox_outputs[4], expected_region):
+            raise RuntimeError("BBOX crop-region diagnostic has incorrect placement")
+        if not torch.all(bbox_outputs[1] == 1):
+            raise RuntimeError("BBOX test needs an opaque canvas to distinguish region from alpha")
+        from comfy_extras.nodes_mask import MaskToImage
+        mask_image, = MaskToImage.execute(bbox_outputs[4]).result
+        saved_bbox_mask = comfy_nodes.SaveImage().save_images(mask_image, filename_prefix="bbox_region/mask")
+        bbox_entry = saved_bbox_mask["ui"]["images"][0]
+        with Image.open(output_directory / bbox_entry["subfolder"] / bbox_entry["filename"]) as saved_mask:
+            np.testing.assert_array_equal(np.asarray(saved_mask)[..., 0], expected_region[0].numpy() * 255)
         ai = torch.zeros((1, 96, 96, 3), dtype=torch.float32)
         ai[:, 24:72, 24:72] = torch.tensor((.2, .5, .8))
         changed_reference = ai.clone()
@@ -269,6 +288,7 @@ def main():
                   "vrmbg_extra_model_paths_resolved": True,
                   "reference_v08_low_similarity_fallback_saved": True,
                   "reference_v08_low_foreground_fallback_saved": True,
+                  "bbox_crop_region_mask_saved": True,
                   "y367_cf1_protected_executed": True}
             )
         )
