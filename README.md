@@ -111,7 +111,9 @@ V1 的 `component_internal_handoff` 与 `seam_handoff_smoothing` 默认关闭，
 | `custom_color` | STRING | `background=custom` 时的十六进制颜色，如 `#FF8800`。 |
 | `stretch_info`（可选） | BBOX_STRETCH_INFO | 接入后撤销 16 对齐：`stretch` 模式反拉伸至 logical 尺寸；`pad_gray` 模式仅裁去灰边，零重采样。 |
 
-输出：`restored_image`（IMAGE）、`alpha_mask`（MASK）、`working_image_16`（IMAGE）、`working_alpha_mask`（MASK）。
+输出：`restored_image`（IMAGE）、`alpha_mask`（MASK）、`working_image_16`（IMAGE）、`working_alpha_mask`（MASK）、`crop_region_mask`（MASK）。
+
+**1.11.0 新增第5个输出 `crop_region_mask`：**尺寸与 `restored_image` 相同，白色（1）表示裁切矩形在整张画布中的位置，黑色（0）表示其余区域；不受裁切图alpha或所选背景颜色影响。连接 `stretch_info` 时，`stretch` 使用像素中心对齐的最近邻缩放，`pad_gray` 同步去除右/下灰边，保持纯黑白。可接 ComfyUI 的 `MaskToImage` 查看；原4个输出顺序保持不变。
 
 注意：`bbox_mask` 必须接 **IMAGE** 输出（非 MASK），且与 `image` 尺寸完全一致。节点支持 IMAGE 批次；若批次内裁切尺寸不同会报错。缩放使用 Pillow Lanczos。
 

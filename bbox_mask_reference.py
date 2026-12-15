@@ -542,9 +542,10 @@ class BBoxRestoreCropToCanvas:
 
     # First two outputs retain their prior positions. restored_image is logical
     # (un-stretched) when stretch_info is supplied; working_image_16 always
-    # remains the exact 16-aligned canvas used for crop placement.
-    RETURN_TYPES = ("IMAGE", "MASK", "IMAGE", "MASK")
-    RETURN_NAMES = ("restored_image", "alpha_mask", "working_image_16", "working_alpha_mask")
+    # remains the exact 16-aligned canvas used for crop placement. The appended
+    # crop_region_mask describes placement on restored_image, independently of alpha.
+    RETURN_TYPES = ("IMAGE", "MASK", "IMAGE", "MASK", "MASK")
+    RETURN_NAMES = ("restored_image", "alpha_mask", "working_image_16", "working_alpha_mask", "crop_region_mask")
     FUNCTION = "restore"
     CATEGORY = "RH-Nodes/bbox"
 
@@ -555,7 +556,7 @@ class BBoxRestoreCropToCanvas:
         background: str = "alpha",
         custom_color: str = "#000000",
         stretch_info: object | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         # Do not clamp here: edited crop pixels must be pasted back bit-for-bit unchanged.
         crop = _as_bhwc(crop, "crop", clamp=False)
         if crop.shape[-1] not in (3, 4):
@@ -577,6 +578,7 @@ class BBoxRestoreCropToCanvas:
         working = torch.empty((crop.shape[0], canvas_height, canvas_width, 4), device=crop.device, dtype=crop.dtype)
         working[..., :3] = rgb
         working[..., 3] = 0.0 if background == "alpha" else 1.0
+        crop_region = torch.zeros((crop.shape[0], canvas_height, canvas_width), device=crop.device, dtype=crop.dtype)
 
         for batch_index, (_, _, x, y, width, height) in enumerate(info_items):
             one_crop = crop[batch_index]
@@ -589,6 +591,7 @@ class BBoxRestoreCropToCanvas:
             working[batch_index, y : y + height, x : x + width, 3] = (
                 one_crop[..., 3] if one_crop.shape[-1] == 4 else 1.0
             )
+            crop_region[batch_index, y : y + height, x : x + width] = 1.0
 
         if stretch_info is None:
             restored = working
@@ -598,13 +601,21 @@ class BBoxRestoreCropToCanvas:
                 # Padding was appended only to the right/bottom, so removing it
                 # is a crop operation: no interpolation and no added blur.
                 restored = working[:, :logical_height, :logical_width, :].clone()
+                crop_region = crop_region[:, :logical_height, :logical_width].clone()
             else:
                 # Pasting happens before this resize. Therefore the inverse
                 # stretch samples a continuous canvas and cannot create a
                 # crop-edge seam.
                 restored = _resize_rgba_premultiplied(working, logical_width, logical_height)
+                if (logical_height, logical_width) != (canvas_height, canvas_width):
+                    # Match pixel-center placement without introducing gray values
+                    # or Lanczos ringing. Integer ratios avoid rounding to the
+                    # wrong source pixel at an exact half-pixel boundary.
+                    source_x = ((2 * torch.arange(logical_width, device=crop.device) + 1) * canvas_width) // (2 * logical_width)
+                    source_y = ((2 * torch.arange(logical_height, device=crop.device) + 1) * canvas_height) // (2 * logical_height)
+                    crop_region = crop_region.index_select(1, source_y).index_select(2, source_x)
 
-        return restored, restored[..., 3], working, working[..., 3]
+        return restored, restored[..., 3], working, working[..., 3], crop_region
 
 
 NODE_CLASS_MAPPINGS = {

@@ -176,7 +176,7 @@ class NodeCollectionSmokeTests(unittest.TestCase):
             target_area=1024 * 1024, allow_upscale=True, alignment_mode="stretch",
         )
         restore_node = self.package.NODE_CLASS_MAPPINGS["BBoxRestoreCropToCanvas"]()
-        restored, alpha, working, working_alpha = restore_node.restore(
+        restored, alpha, working, working_alpha, crop_region = restore_node.restore(
             crop=crop, crop_info=crop_info, background="white", custom_color="#000000",
             stretch_info=stretch_info,
         )
@@ -187,6 +187,9 @@ class NodeCollectionSmokeTests(unittest.TestCase):
         self.assertEqual(working.shape[2] % 16, 0)
         self.assertTrue(torch.isfinite(restored).all())
         self.assertTrue(torch.isfinite(alpha).all())
+        self.assertEqual(tuple(crop_region.shape), tuple(restored.shape[:3]))
+        self.assertTrue(torch.all((crop_region == 0) | (crop_region == 1)))
+        self.assertGreater(int(torch.count_nonzero(crop_region)), 0)
 
 if __name__ == "__main__":
     unittest.main()
