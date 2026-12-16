@@ -19,6 +19,18 @@ def atomic_json(path, data):
     os.replace(tmp, path)
 
 
+def volatile_json(path, data):
+    """In-place write for files another process polls.
+
+    Renaming a polled file fails with WinError 5 on Windows whenever the poller
+    holds it open, so hot status files are overwritten instead; a reader that
+    catches a half-written payload simply retries on its next tick.
+    """
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    with Path(path).open("w", encoding="utf-8") as f:
+        f.write(payload)
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as f:

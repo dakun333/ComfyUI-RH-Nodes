@@ -16,7 +16,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HOME", str(ROOT / "runtime" / ".hf_cache"))
 
-from asset_manager import atomic_json, ensure_assets
+from asset_manager import atomic_json, ensure_assets, volatile_json
 from host_dependencies import dependencies
 from checkpoint_io import BUNDLE_FILENAME, BUNDLE_FORMAT, ensure_checkpoint, load_checkpoint, default_checkpoint_path
 
@@ -28,7 +28,7 @@ def run(job_path, checkpoint_path=None):
     status_path = directory / "status.json"
 
     def status(percent, message):
-        atomic_json(status_path, {"progress": percent, "message": message})
+        volatile_json(status_path, {"progress": percent, "message": message})
         print(f"[CorridorKey2 {percent}%] {message}", flush=True)
 
     start = time.monotonic()

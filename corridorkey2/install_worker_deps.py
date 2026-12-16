@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 # Required for python -I script execution; no private deps enter the parent process.
 sys.path.insert(0, str(ROOT))
 from dependency_bootstrap import dependency_lock, probe_private_dependencies, check_install_environment
-from asset_manager import atomic_json
+from asset_manager import volatile_json
 
 
 def safe_remove(path):
@@ -76,7 +76,7 @@ def main():
     def progress(message):
         print(f"[CorridorKey2 deps] {message}", flush=True)
         if args.status_file is not None:
-            atomic_json(args.status_file, {"progress": 1, "message": message})
+            volatile_json(args.status_file, {"progress": 1, "message": message})
     install(if_needed=args.if_needed, index_url=args.index_url, progress=progress)
 
 
