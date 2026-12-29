@@ -18,7 +18,7 @@ from test_native_matting import module_entries, package_context
 
 class CorridorManagedTests(unittest.TestCase):
     def test_native_low_vram_defaults_off_and_examples_match(self):
-        root = Path(__file__).resolve().parents[1] / 'corridorkey2_native'
+        root = Path(__file__).resolve().parents[1] / 'node_families/corridorkey2_native'
         source = ast.parse((root / 'nodes.py').read_text(encoding='utf-8'))
         node = next(item for item in source.body if isinstance(item, ast.ClassDef) and item.name == 'CorridorKey2Native')
         execute = next(item for item in node.body if isinstance(item, ast.FunctionDef) and item.name == 'execute')

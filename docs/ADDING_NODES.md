@@ -11,8 +11,8 @@
 
 ## 2. 实现规则
 
-1. 将一个节点族放在清晰的独立模块中，例如 `new_feature.py`；避免与 `nodes.py`、`algorithm.py` 的现有导入冲突。
-2. 在根 `__init__.py` 中注册唯一的 `NODE_CLASS_MAPPINGS` 键和人类可读的 `NODE_DISPLAY_NAME_MAPPINGS` 名称。为每个节点族独立捕获导入失败，确保一个可选依赖故障不阻止其他节点加载。
+1. 将一个节点族放在 `node_families/<节点族>/` 中，接口和算法文件留在自己的目录；不要把新的节点实现散放到根目录。目录约定见 [DIRECTORY_LAYOUT.md](DIRECTORY_LAYOUT.md)。
+2. 在 `registration.py` 中注册唯一的 `NODE_CLASS_MAPPINGS` 键和人类可读的 `NODE_DISPLAY_NAME_MAPPINGS` 名称，由根 `__init__.py` 导出。为每个节点族独立捕获导入失败，确保一个可选依赖故障不阻止其他节点加载。
 3. 使用 ComfyUI 的 `IMAGE`（BHWC、0–1 float）和 `MASK` 约定。新 IMAGE 节点应明确批次行为；若只支持单图，先报出清晰错误。
 4. 保持既有节点 ID、端口名、参数名、默认值、返回顺序不变，保障已有工作流可恢复。
 5. 合并最小必要依赖到 `requirements.txt`。不要在其中重复声明 ComfyUI 自带的 `torch`，不要固定本机 Python 或模型路径。
@@ -37,20 +37,20 @@
 
 | 模块 | 注册 ID |
 | --- | --- |
-| `nodes.py` | `CCROcclusionColorRestore`、`CCROcclusionColorRestoreAdvanced`、`CCROcclusionColorRestoreAdvancedV08`、`CCROcclusionColorRestoreAdvancedV1` |
-| `comic_outline.py` | `ComicOutlineDetect` |
-| `bbox_mask_reference.py` | `BBoxMaskToReferenceImage`、`BBoxRestoreCropToCanvas` |
-| `robust_masked_color_match/` | `RCMRobustMaskedColorMatch`、`RCMCoreFeatherMask` |
-| `original_pixel_restore/` | `OPR_LargeObjectMask`、`OPR_RestrictedComposite`、`OPR_RestoreOriginalPixels`、`OPR_LoadImageICC`、`OPR_SaveImageICC`、`OPR_SaveImagePrecision`、`OPR_DiagnosticSteps` |
-| `mekajiki_unmult.py` | `MekajikiUnMult`、`MekajikiMaskedUnMult` |
-| `seedream_color_reuse/` | `SeedreamLayerColorReuseV64`、`SeedreamLayerColorReuseV64Fast`、`SeedreamV64LoadAlignedLayers` |
-| `shared_color_destripe/` | `SharedColorBroadbandDestripe` |
-| `corridorkey2/` | `CorridorKey2Matting` |
-| `pure_light_matting/` | `PureLightMatting` |
-| `y367_destripe/` | `Y367CF1ProtectedDestripe` |
-| `corridorkey2_native/` | `CorridorKey2Native` |
-| `vrmbg3_v6/` | `VRMBG3V6Loader`、`VRMBG3V6Matting`、`VRMBG3V6LoadVideo`、`VRMBG3V6SaveVideo`、`VRMBG3V6MattingVideo` |
-| `transparent_canvas_split/` | `TransparentCanvasSplit`、`TransparentCanvasParticleReorder` |
+| `node_families/reference_color_restore/` | `CCROcclusionColorRestore`、`CCROcclusionColorRestoreAdvanced`、`CCROcclusionColorRestoreAdvancedV08`、`CCROcclusionColorRestoreAdvancedV1` |
+| `node_families/comic_outline/` | `ComicOutlineDetect` |
+| `node_families/bbox_mask_reference/` | `BBoxMaskToReferenceImage`、`BBoxRestoreCropToCanvas` |
+| `node_families/robust_masked_color_match/` | `RCMRobustMaskedColorMatch`、`RCMCoreFeatherMask` |
+| `node_families/original_pixel_restore/` | `OPR_LargeObjectMask`、`OPR_RestrictedComposite`、`OPR_RestoreOriginalPixels`、`OPR_LoadImageICC`、`OPR_SaveImageICC`、`OPR_SaveImagePrecision`、`OPR_DiagnosticSteps` |
+| `node_families/unmult/` | `MekajikiUnMult`、`MekajikiMaskedUnMult` |
+| `node_families/seedream_color_reuse/` | `SeedreamLayerColorReuseV64`、`SeedreamLayerColorReuseV64Fast`、`SeedreamV64LoadAlignedLayers` |
+| `node_families/shared_color_destripe/` | `SharedColorBroadbandDestripe` |
+| `node_families/corridorkey2/` | `CorridorKey2Matting` |
+| `node_families/pure_light_matting/` | `PureLightMatting` |
+| `node_families/y367_destripe/` | `Y367CF1ProtectedDestripe` |
+| `node_families/corridorkey2_native/` | `CorridorKey2Native` |
+| `node_families/vrmbg3_v6/` | `VRMBG3V6Loader`、`VRMBG3V6Matting`、`VRMBG3V6LoadVideo`、`VRMBG3V6SaveVideo`、`VRMBG3V6MattingVideo` |
+| `node_families/transparent_canvas_split/` | `TransparentCanvasSplit`、`TransparentCanvasParticleReorder` |
 
 Native CorridorKey2 在 ComfyUI 主进程复用宿主依赖，通过 ModelPatcher 管理基础模型及 Stage1/2，不创建私有环境；完整 checkpoint 位于 ComfyUI checkpoints。VRMBG3使用ModelPatcher及单独取得的私有checkpoint。两个模块禁止提交权重，根.gitignore/打包排除并行维护；VRMBG预览JS在根web/统一导出，保持节点ID与前端匹配。
 

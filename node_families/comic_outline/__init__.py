@@ -1,0 +1,1 @@
+"""Comic outline node implementation."""

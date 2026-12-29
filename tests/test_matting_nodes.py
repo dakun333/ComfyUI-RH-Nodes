@@ -18,7 +18,7 @@ class MattingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.package = load_package()
-        cls.ck = importlib.import_module(cls.package.__name__ + '.corridorkey2.nodes')
+        cls.ck = importlib.import_module(cls.package.__name__ + '.node_families.corridorkey2.nodes')
         cls.light = cls.package.NODE_CLASS_MAPPINGS['PureLightMatting']
 
     def setUp(self):
@@ -102,7 +102,7 @@ class MattingTests(unittest.TestCase):
         self.assertEqual(len(outputs), 6)
         self.assertEqual(outputs[2].shape, (2, 4, 6, 4))
         torch.testing.assert_close(outputs[1], torch.full((2, 4, 6), .4))
-        expected = float(importlib.import_module(self.package.__name__ + '.corridorkey2.color').linear_to_srgb(np.array(.18, np.float32)))
+        expected = float(importlib.import_module(self.package.__name__ + '.node_families.corridorkey2.color').linear_to_srgb(np.array(.18, np.float32)))
         torch.testing.assert_close(outputs[0], torch.full((2, 4, 6, 3), expected))
         np.testing.assert_array_equal(seen['hint'], .75)
         self.assertIn('-I', seen['command'])
@@ -123,7 +123,7 @@ class MattingTests(unittest.TestCase):
 
     def test_bootstrap_ready_skips_pip_and_missing_uses_isolated_worker(self):
         import os
-        bootstrap = importlib.import_module(self.package.__name__ + '.corridorkey2.dependency_bootstrap')
+        bootstrap = importlib.import_module(self.package.__name__ + '.node_families.corridorkey2.dependency_bootstrap')
         with patch.dict(os.environ, {'CORRIDORKEY2_AUTO_INSTALL_DEPS': '1'}), patch.object(bootstrap, 'quick_private_version_check', return_value=True), patch.object(bootstrap.subprocess, 'run') as run:
             bootstrap.ensure_worker_dependencies()
             run.assert_not_called()

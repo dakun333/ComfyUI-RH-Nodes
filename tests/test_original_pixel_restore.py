@@ -311,7 +311,7 @@ class OriginalPixelRestoreTests(unittest.TestCase):
 
     def test_precision_core_round_trips_16_bit_rgb(self):
         precision = sys.modules[
-            f"{PACKAGE_NAME}.original_pixel_restore.core.precision"
+            f"{PACKAGE_NAME}.node_families.original_pixel_restore.core.precision"
         ]
         values = np.arange(4096, dtype=np.uint16).reshape(64, 64) * 16
         rgb = np.stack([values, values[::-1], values[:, ::-1]], axis=-1)

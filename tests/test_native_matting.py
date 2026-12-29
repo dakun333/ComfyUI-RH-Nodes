@@ -40,7 +40,7 @@ def module_entries(entries):
 
 def package_context(name, directory):
     package = types.ModuleType(name)
-    package.__path__ = [str(ROOT / directory)]
+    package.__path__ = [str(ROOT / 'node_families' / directory)]
     sys.modules[name] = package
     return package
 
@@ -94,7 +94,7 @@ class NativeCheckpointTests(unittest.TestCase):
     def test_cli_default_handles_nested_rh_module(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); (root / 'folder_paths.py').touch()
-            module = root / 'custom_nodes/RH/corridorkey2_native'; module.mkdir(parents=True)
+            module = root / 'custom_nodes/RH/node_families/corridorkey2_native'; module.mkdir(parents=True)
             with patch.object(CK, 'ROOT', module):
                 self.assertEqual(CK.default_checkpoint_path(), root / 'models/checkpoints' / CK.BUNDLE_FILENAME)
 
@@ -263,6 +263,6 @@ class VRMBGWrapperTests(unittest.TestCase):
                 self.assertIs(model.patcher, patcher)
 
     def test_pinned_bria_architecture_byte_hashes(self):
-        folder = ROOT / 'vrmbg3_v6/vendor/bria_vrmbg3'
+        folder = ROOT / 'node_families/vrmbg3_v6/vendor/bria_vrmbg3'
         for name, expected in self.nodes.SOURCE_SHA.items():
             self.assertEqual(hashlib.sha256((folder / name).read_bytes()).hexdigest(), expected, name)

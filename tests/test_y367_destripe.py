@@ -12,8 +12,8 @@ import torch
 from test_nodes import load_package
 
 PACKAGE = load_package()
-NODES = importlib.import_module(PACKAGE.__name__ + '.y367_destripe.guarded_nodes')
-ENGINE = importlib.import_module(PACKAGE.__name__ + '.y367_destripe.guarded_engine')
+NODES = importlib.import_module(PACKAGE.__name__ + '.node_families.y367_destripe.guarded_nodes')
+ENGINE = importlib.import_module(PACKAGE.__name__ + '.node_families.y367_destripe.guarded_engine')
 
 
 class Adapter(NODES._Y367GuardedDestripe):

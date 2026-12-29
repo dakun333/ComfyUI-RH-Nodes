@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "comfyui-rh-nodes"
-version = "1.12.0"
+version = "1.12.1"
 description = "A maintained ComfyUI image-node collection with restoration, matting, transparent canvas splitting, color matching, outlines, and BBOX tools."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -28,59 +28,73 @@ Icon = ""
 dependencies = { file = ["requirements.txt"] }
 
 [tool.setuptools]
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "corridorkey2/LICENSE", "corridorkey2/runtime/LICENSE", "corridorkey2/runtime/third_party/MoGe/LICENSE", "corridorkey2_native/LICENSE", "corridorkey2_native/runtime/LICENSE", "corridorkey2_native/runtime/third_party/MoGe/LICENSE", "corridorkey2_native/vendor/UTILS3D_LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "node_families/corridorkey2/LICENSE", "node_families/corridorkey2/runtime/LICENSE", "node_families/corridorkey2/runtime/third_party/MoGe/LICENSE", "node_families/corridorkey2_native/LICENSE", "node_families/corridorkey2_native/runtime/LICENSE", "node_families/corridorkey2_native/runtime/third_party/MoGe/LICENSE", "node_families/corridorkey2_native/vendor/UTILS3D_LICENSE"]
 include-package-data = false
 packages = [
   "comfyui_rh_nodes",
-  "comfyui_rh_nodes.original_pixel_restore",
-  "comfyui_rh_nodes.original_pixel_restore.core",
-  "comfyui_rh_nodes.robust_masked_color_match",
-  "comfyui_rh_nodes.seedream_color_reuse",
-  "comfyui_rh_nodes.seedream_color_reuse.engine",
-  "comfyui_rh_nodes.shared_color_destripe",
-  "comfyui_rh_nodes.corridorkey2",
-  "comfyui_rh_nodes.pure_light_matting",
-  "comfyui_rh_nodes.y367_destripe",
-  "comfyui_rh_nodes.y367_destripe.guarded_runtime",
-  "comfyui_rh_nodes.corridorkey2_native",
-  "comfyui_rh_nodes.vrmbg3_v6",
-  "comfyui_rh_nodes.vrmbg3_v6.vendor",
-  "comfyui_rh_nodes.vrmbg3_v6.vendor.bria_vrmbg3",
-  "comfyui_rh_nodes.vrmbg3_v6.vendor.mekajiki_unmult",
-  "comfyui_rh_nodes.transparent_canvas_split",
+  "comfyui_rh_nodes.node_families",
+  "comfyui_rh_nodes.node_families.reference_color_restore",
+  "comfyui_rh_nodes.node_families.comic_outline",
+  "comfyui_rh_nodes.node_families.bbox_mask_reference",
+  "comfyui_rh_nodes.node_families.unmult",
+  "comfyui_rh_nodes.node_families.original_pixel_restore",
+  "comfyui_rh_nodes.node_families.original_pixel_restore.core",
+  "comfyui_rh_nodes.node_families.robust_masked_color_match",
+  "comfyui_rh_nodes.node_families.seedream_color_reuse",
+  "comfyui_rh_nodes.node_families.seedream_color_reuse.engine",
+  "comfyui_rh_nodes.node_families.shared_color_destripe",
+  "comfyui_rh_nodes.node_families.corridorkey2",
+  "comfyui_rh_nodes.node_families.pure_light_matting",
+  "comfyui_rh_nodes.node_families.y367_destripe",
+  "comfyui_rh_nodes.node_families.y367_destripe.guarded_runtime",
+  "comfyui_rh_nodes.node_families.corridorkey2_native",
+  "comfyui_rh_nodes.node_families.vrmbg3_v6",
+  "comfyui_rh_nodes.node_families.vrmbg3_v6.vendor",
+  "comfyui_rh_nodes.node_families.vrmbg3_v6.vendor.bria_vrmbg3",
+  "comfyui_rh_nodes.node_families.vrmbg3_v6.vendor.mekajiki_unmult",
+  "comfyui_rh_nodes.node_families.transparent_canvas_split",
 ]
 
 [tool.setuptools.package-dir]
 comfyui_rh_nodes = "."
-"comfyui_rh_nodes.original_pixel_restore" = "original_pixel_restore"
-"comfyui_rh_nodes.original_pixel_restore.core" = "original_pixel_restore/core"
-"comfyui_rh_nodes.robust_masked_color_match" = "robust_masked_color_match"
-"comfyui_rh_nodes.seedream_color_reuse" = "seedream_color_reuse"
-"comfyui_rh_nodes.seedream_color_reuse.engine" = "seedream_color_reuse/engine"
-"comfyui_rh_nodes.shared_color_destripe" = "shared_color_destripe"
-"comfyui_rh_nodes.corridorkey2" = "corridorkey2"
-"comfyui_rh_nodes.pure_light_matting" = "pure_light_matting"
-"comfyui_rh_nodes.y367_destripe" = "y367_destripe"
-"comfyui_rh_nodes.y367_destripe.guarded_runtime" = "y367_destripe/guarded_runtime"
-"comfyui_rh_nodes.corridorkey2_native" = "corridorkey2_native"
-"comfyui_rh_nodes.vrmbg3_v6" = "vrmbg3_v6"
-"comfyui_rh_nodes.vrmbg3_v6.vendor" = "vrmbg3_v6/vendor"
-"comfyui_rh_nodes.vrmbg3_v6.vendor.bria_vrmbg3" = "vrmbg3_v6/vendor/bria_vrmbg3"
-"comfyui_rh_nodes.vrmbg3_v6.vendor.mekajiki_unmult" = "vrmbg3_v6/vendor/mekajiki_unmult"
-"comfyui_rh_nodes.transparent_canvas_split" = "transparent_canvas_split"
+"comfyui_rh_nodes.node_families" = "node_families"
+"comfyui_rh_nodes.node_families.reference_color_restore" = "node_families/reference_color_restore"
+"comfyui_rh_nodes.node_families.comic_outline" = "node_families/comic_outline"
+"comfyui_rh_nodes.node_families.bbox_mask_reference" = "node_families/bbox_mask_reference"
+"comfyui_rh_nodes.node_families.unmult" = "node_families/unmult"
+"comfyui_rh_nodes.node_families.original_pixel_restore" = "node_families/original_pixel_restore"
+"comfyui_rh_nodes.node_families.original_pixel_restore.core" = "node_families/original_pixel_restore/core"
+"comfyui_rh_nodes.node_families.robust_masked_color_match" = "node_families/robust_masked_color_match"
+"comfyui_rh_nodes.node_families.seedream_color_reuse" = "node_families/seedream_color_reuse"
+"comfyui_rh_nodes.node_families.seedream_color_reuse.engine" = "node_families/seedream_color_reuse/engine"
+"comfyui_rh_nodes.node_families.shared_color_destripe" = "node_families/shared_color_destripe"
+"comfyui_rh_nodes.node_families.corridorkey2" = "node_families/corridorkey2"
+"comfyui_rh_nodes.node_families.pure_light_matting" = "node_families/pure_light_matting"
+"comfyui_rh_nodes.node_families.y367_destripe" = "node_families/y367_destripe"
+"comfyui_rh_nodes.node_families.y367_destripe.guarded_runtime" = "node_families/y367_destripe/guarded_runtime"
+"comfyui_rh_nodes.node_families.corridorkey2_native" = "node_families/corridorkey2_native"
+"comfyui_rh_nodes.node_families.vrmbg3_v6" = "node_families/vrmbg3_v6"
+"comfyui_rh_nodes.node_families.vrmbg3_v6.vendor" = "node_families/vrmbg3_v6/vendor"
+"comfyui_rh_nodes.node_families.vrmbg3_v6.vendor.bria_vrmbg3" = "node_families/vrmbg3_v6/vendor/bria_vrmbg3"
+"comfyui_rh_nodes.node_families.vrmbg3_v6.vendor.mekajiki_unmult" = "node_families/vrmbg3_v6/vendor/mekajiki_unmult"
+"comfyui_rh_nodes.node_families.transparent_canvas_split" = "node_families/transparent_canvas_split"
 
 [tool.setuptools.package-data]
 "comfyui_rh_nodes" = ["web/*.js"]
-"comfyui_rh_nodes.seedream_color_reuse" = ["core_provenance.json", "examples/*.json"]
-"comfyui_rh_nodes.corridorkey2" = ["*.json", "*.txt", "*.md", "*.ps1", "LICENSE", "runtime/**/*.py", "runtime/**/LICENSE", "runtime/*.md", "runtime/third_party/MoGe/*.md", "api_examples/*.json", "example_workflows/*.json"]
-"comfyui_rh_nodes.pure_light_matting" = ["*.json", "*.md", "api_examples/*.json", "example_workflows/*.json"]
-"comfyui_rh_nodes.y367_destripe" = ["source_snapshot.json", "README.md", "examples/*.json"]
-"comfyui_rh_nodes.y367_destripe.guarded_runtime" = ["model.npz"]
-"comfyui_rh_nodes.corridorkey2_native" = ["*.json", "*.txt", "*.md", "LICENSE", "runtime/**/*.py", "runtime/**/*.json", "runtime/**/LICENSE", "runtime/**/*.md", "vendor/**/*.py", "vendor/*.json", "vendor/UTILS3D_LICENSE", "api_examples/*.json", "example_workflows/*.json"]
-"comfyui_rh_nodes.vrmbg3_v6" = ["*.md", "*.json", "example_workflows/*.json"]
-"comfyui_rh_nodes.vrmbg3_v6.vendor.bria_vrmbg3" = ["*.json", "README.md"]
-"comfyui_rh_nodes.vrmbg3_v6.vendor.mekajiki_unmult" = ["SOURCE.json"]
-"comfyui_rh_nodes.transparent_canvas_split" = ["*.md", "source_snapshot.json", "example_workflows/*.json", "example_workflows/*.png"]
+"comfyui_rh_nodes.node_families.reference_color_restore" = ["README.md"]
+"comfyui_rh_nodes.node_families.comic_outline" = ["README.md"]
+"comfyui_rh_nodes.node_families.bbox_mask_reference" = ["README.md"]
+"comfyui_rh_nodes.node_families.unmult" = ["README.md"]
+"comfyui_rh_nodes.node_families.seedream_color_reuse" = ["core_provenance.json", "examples/*.json"]
+"comfyui_rh_nodes.node_families.corridorkey2" = ["*.json", "*.txt", "*.md", "*.ps1", "LICENSE", "runtime/**/*.py", "runtime/**/LICENSE", "runtime/*.md", "runtime/third_party/MoGe/*.md", "api_examples/*.json", "example_workflows/*.json"]
+"comfyui_rh_nodes.node_families.pure_light_matting" = ["*.json", "*.md", "api_examples/*.json", "example_workflows/*.json"]
+"comfyui_rh_nodes.node_families.y367_destripe" = ["source_snapshot.json", "README.md", "examples/*.json"]
+"comfyui_rh_nodes.node_families.y367_destripe.guarded_runtime" = ["model.npz"]
+"comfyui_rh_nodes.node_families.corridorkey2_native" = ["*.json", "*.txt", "*.md", "LICENSE", "runtime/**/*.py", "runtime/**/*.json", "runtime/**/LICENSE", "runtime/**/*.md", "vendor/**/*.py", "vendor/*.json", "vendor/UTILS3D_LICENSE", "api_examples/*.json", "example_workflows/*.json"]
+"comfyui_rh_nodes.node_families.vrmbg3_v6" = ["*.md", "*.json", "example_workflows/*.json"]
+"comfyui_rh_nodes.node_families.vrmbg3_v6.vendor.bria_vrmbg3" = ["*.json", "README.md"]
+"comfyui_rh_nodes.node_families.vrmbg3_v6.vendor.mekajiki_unmult" = ["SOURCE.json"]
+"comfyui_rh_nodes.node_families.transparent_canvas_split" = ["*.md", "source_snapshot.json", "example_workflows/*.json", "example_workflows/*.png"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.pyc", "*.pyo", "__pycache__/*", "*.safetensors", "*.pt", "*.pth", "*.ckpt", "*.bin", "*.onnx"]

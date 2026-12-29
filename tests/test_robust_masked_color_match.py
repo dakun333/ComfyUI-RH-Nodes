@@ -51,7 +51,7 @@ class RobustMaskedColorMatchTests(unittest.TestCase):
     def setUpClass(cls):
         package = load_package()
         cls.core = sys.modules[
-            f"{PACKAGE_NAME}.robust_masked_color_match.core"
+            f"{PACKAGE_NAME}.node_families.robust_masked_color_match.core"
         ]
         cls.match_class = package.NODE_CLASS_MAPPINGS["RCMRobustMaskedColorMatch"]
         cls.feather_class = package.NODE_CLASS_MAPPINGS["RCMCoreFeatherMask"]

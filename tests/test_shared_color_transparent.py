@@ -9,7 +9,7 @@ import torch
 from test_shared_color_destripe import NODE, SPEC, fixture
 import sys
 
-NODES = sys.modules[SPEC.name + '.shared_color_destripe.nodes']
+NODES = sys.modules[SPEC.name + '.node_families.shared_color_destripe.nodes']
 
 
 def rgba_fixture(opacity=1.):

@@ -8,14 +8,14 @@
 
 IMAGE 和 VIDEO 二选一；可选 hint_mask 为直接不透明度（1前景），接 Load Image MASK 时打开 invert_hint_mask。images/video 输出模式互斥；VIDEO 使用源帧率、音频和元数据。纯光效建议使用“纯光效去背”。
 
-依赖和模型目录以当前 `corridorkey2/` 为根，不复用独立插件目录。日志在 `corridorkey2/logs/`；帧临时数据默认系统临时盘，可使用 temp_directory 指定空间充足的目录。
+依赖和模型目录以当前 `node_families/corridorkey2/` 为根，不复用独立插件目录。日志在 `node_families/corridorkey2/logs/`；帧临时数据默认系统临时盘，可使用 temp_directory 指定空间充足的目录。
 
 可选设置：`CORRIDORKEY2_AUTO_INSTALL_DEPS=0` 禁用自动依赖安装；`CORRIDORKEY2_PIP_INDEX_URL` 设置私有依赖镜像，权重仍从原发布者下载。
 
 手动备用（使用启动 ComfyUI 的同一个 Python）：
 
 ```powershell
-& "C:\path\to\ComfyUI\.venv\Scripts\python.exe" "C:\path\to\ComfyUI\custom_nodes\ComfyUI-RH-Nodes\corridorkey2\install.py"
+& "C:\path\to\ComfyUI\.venv\Scripts\python.exe" "C:\path\to\ComfyUI\custom_nodes\ComfyUI-RH-Nodes\node_families\corridorkey2\install.py"
 ```
 
 `--check` 仅检查；`--download-models` 主动下载，配合 `--verify` 强制 SHA-256 校验。无需把 isolated_requirements.txt 安装到宿主环境。依赖安装、下载失败可修复后重试，完整日志在 logs。
