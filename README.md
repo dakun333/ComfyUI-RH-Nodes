@@ -326,6 +326,8 @@ VRMBG3 的 IMAGE / 原生 VIDEO 去背统一默认 `offload_after=False`，同�
 
 目录说明、节点族索引和旧本地资源迁移注意事项见 [维护目录说明](docs/DIRECTORY_LAYOUT.md)。使用旧版本的普通 CorridorKey2 或模块内模型目录时，更新前先备份被 Git 忽略的私有依赖、下载权重和缓存，停后端后迁移到对应新目录；宿主 `ComfyUI/models/checkpoints` 不需要移动。
 
+**1.12.2：**同步 `.gitattributes` 到搬迁后的路径，避免 Windows Git 的换行转换改变 VRMBG3 固定 BRIA 源文件字节；保留原哈希校验，不改算法。已安装 1.12.1 的 Windows Git 工作区若曾被转换为 CRLF，需先备份并核对这三个文件只存在换行差异，再恢复仓库原始字节；具体文件见 [维护目录说明](docs/DIRECTORY_LAYOUT.md)。
+
 ## 验证
 
 使用 ComfyUI 的 Python 并在仓库目录运行：
