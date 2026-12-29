@@ -1,4 +1,6 @@
 """Structural contracts for the node-family-only source relocation."""
+import ast
+import hashlib
 from pathlib import Path
 import tomllib
 import unittest
@@ -47,3 +49,23 @@ class DirectoryLayoutTests(unittest.TestCase):
         source = (ROOT / 'node_families/corridorkey2/install.ps1').read_text(encoding='utf-8')
         root_assignment = next(line for line in source.splitlines() if '$comfyRoot =' in line)
         self.assertEqual(root_assignment.count('Split-Path'), 4)
+
+    def test_git_attributes_target_the_relocated_files(self):
+        rules = [line.split() for line in (ROOT / '.gitattributes').read_text(encoding='utf-8').splitlines()
+                 if line.strip() and not line.lstrip().startswith('#')]
+        for path, *_ in rules:
+            self.assertTrue(path.startswith('node_families/'), path)
+            self.assertTrue(list(ROOT.glob(path)), path)
+        exact = {path for path, *attributes in rules if '-text' in attributes}
+        self.assertEqual(exact, {
+            'node_families/vrmbg3_v6/vendor/bria_vrmbg3/' + name
+            for name in ('model.py', 'vrmbg3_config.py', 'config.json')
+        })
+
+    def test_pinned_bria_bytes_match_even_without_comfyui(self):
+        root = ROOT / 'node_families/vrmbg3_v6'
+        source = ast.parse((root / 'nodes.py').read_text(encoding='utf-8'))
+        assignment = next(item for item in source.body if isinstance(item, ast.Assign)
+                          and any(isinstance(target, ast.Name) and target.id == 'SOURCE_SHA' for target in item.targets))
+        for name, expected in ast.literal_eval(assignment.value).items():
+            self.assertEqual(hashlib.sha256((root / 'vendor/bria_vrmbg3' / name).read_bytes()).hexdigest(), expected, name)
