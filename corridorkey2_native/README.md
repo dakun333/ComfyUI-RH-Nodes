@@ -1,6 +1,6 @@
 # ComfyUI-CorridorKey2-Native
 
-独立的宿主依赖版；节点名 **纯色底去背（宿主依赖版）**，ID `CorridorKey2Native`。
+宿主依赖版；节点名 **纯色底去背（宿主依赖版）**，ID `CorridorKey2Native`。
 使用 ComfyUI 现有 Python 环境，不创建私有依赖目录。
 
 ## 安装和使用
@@ -40,7 +40,7 @@ RVM 原始 NPZ 中原推理代码不会加载的预训练辅助张量不写入�
 若默认 checkpoint 不存在，节点会沿用原有校验下载流程准备完整原始模型，
 然后在 CPU 上生成并逐张量验证单文件 checkpoint；这是用户首次执行节点时触发的步骤，
 不是导入节点就下载。首次准备还需要原权重和转换临时文件的额外磁盘空间/内存，
-之后运行只加载单文件。这次验证的是已有原权重转换及独立运行，未测试全新环境的完整下载。
+   之后运行只加载单文件。已有原权重转换经过验证；全新环境的完整下载流程尚未验证。
 
 需要手动转换时，可在 ComfyUI 的 Python 中运行本目录的 `convert_checkpoint.py`。
 默认输出到 `models/checkpoints`，已有合法文件会复用；`--output` 可指定目标，
@@ -53,7 +53,13 @@ RVM 原始 NPZ 中原推理代码不会加载的预训练辅助张量不写入�
 
 - 节点执行和 `install.py` 只检查依赖，不运行 pip、不创建 `python_deps`。
   requirements 的安装由常规安装流程负责，而不是推理时偷偷改环境。
-- 推理使用启动 ComfyUI 的同一个 Python 和其 site-packages，在一次性 worker 中执行。
+- 推理直接在 ComfyUI 主进程执行，基础模型、Stage1、Stage2 分别由 `ModelPatcher` 管理。
+- 阶段加载通过 `load_models_gpu`，按分辨率和 Hann 窗口估算推理空间；普通模式不主动卸载非活动阶段，由管理器按需回收。`low_vram` 模式仍主动卸载非活动阶段，不自动改精度、窗口或分辨率。
+- `low_vram` 默认关闭，适用于显存充足的宿主；显存紧张时可手动开启分阶段推理。已有工作流显式保存的值继续生效。
+- 成功后保留模型和 patcher，显存允许时热驻留；同 checkpoint 再执行不重建模型。管理器卸载后仍可复用 CPU 模型。异常/取消时主动卸载但保留可复用权重，每个新视频的时序历史仍重置。
+- Native 内部只缓存一个 checkpoint（真实路径、大小、mtime 和设备作为身份），切换/替换文件时更新。缓存由 ComfyUI 缓存的节点对象持有，最后一个对象被清除时释放模型引用；不增加独立模型加载节点，也不无限保留多个 checkpoint。
+- 不启动独立 CUDA worker。内部使用无损 float32 NumPy 帧文件，避免宿主 OpenCV 的 EXR 初始化顺序限制。
+- 这是“尽量热驻留”，不是永久 GPU 占用保证；宿主 `--lowvram` / `--disable-smart-memory`、其他模型需求和平台清理策略仍生效。输出缓存命中与模型复用是两件事；report 的 `model_reused` 仅表示复用模型对象，不保证全程 GPU 驻留。
 - 不按上游 NumPy/Transformers 版本范围拒绝环境，先实际导入、加载和推理。
 - 已有 `utils3d` 时直接尝试使用，不比较版本、不升级/降级、不替换。
   已有包导入/API 不兼容时报告原始错误。
@@ -64,7 +70,7 @@ RVM 原始 NPZ 中原推理代码不会加载的预训练辅助张量不写入�
 可选的只读检查（不是安装步骤）：
 
 ```powershell
-& "C:\path\to\ComfyUI\.venv\Scripts\python.exe" -I "C:\path\to\ComfyUI\custom_nodes\ComfyUI-RH-Nodes\corridorkey2_native\worker.py" --check-deps
+& "C:\path\to\ComfyUI\.venv\Scripts\python.exe" "C:\path\to\ComfyUI\custom_nodes\ComfyUI-RH-Nodes\corridorkey2_native\install.py"
 ```
 
 ## Alpha 收缩与羽化
@@ -87,9 +93,24 @@ RVM 原始 NPZ 中原推理代码不会加载的预训练辅助张量不写入�
 RGBA 是预测的干净前景颜色加 Alpha，不是原图套 mask。
 透明视频保存及示例见 `VIDEO_IO_MODES.md`；不要用不支持透明度的 H264 MP4 冒充透明视频。
 
-## 本机验证（2026-11-26）
+## 模型复用验证（2026-12-29）
 
-以下为源插件记录，RH接入验证另见仓库根README。本次只调整分类、注册、CLI默认目录查找及打包；模型计算保持源快照。公开集成和再分发授权已由贡献者确认，上游许可证及第三方声明完整保留。
+使用真实 ComfyUI API/ModelPatcher、RTX3060 和已有 checkpoint，在隔离验证进程中执行五帧小样本（不是节点输出缓存）。Native 包括 V3 实际使用的 locked 类克隆：冷启动 13.858 秒，热复用 0.726 秒，管理器卸载后恢复 2.075 秒；五次执行只读取一次 checkpoint。普通模式热复用、卸载后恢复、低显存切回普通模式的 RGBA 与冷启动逐像素一致。清除最后一个节点对象后模型引用释放、管理列表为空。
+
+同次验证还覆盖 VRMBG3 原生 VIDEO 热复用、管理器卸载后恢复和显式 CPU 卸载模式。全仓库 unittest 166 项（165 通过、1 项因 Windows 符号链接权限跳过），真实 ComfyUI 31 节点注册和既有节点冒烟通过。这些小样本耗时不代表长视频/云端的加速比例；本次没有重启用户正在使用的服务。
+
+## 初版主进程迁移验证（2026-12-17，尚未启用跨任务模型复用）
+
+- ComfyUI 0.45.0 / Python 3.12.10 / RTX 3060 12GB，使用已有宿主依赖和完整 checkpoint。
+- 五帧 176×144、首帧 hint、`model_scale=0.75`：`low_vram=True/False` 分别与迁移前同配置的真实 worker 对照，RGBA 最大绝对差均为 0。
+- 活动阶段的参数和 buffer 在 CUDA，非活动阶段回 CPU；完成后管理列表为空。该小样本 PyTorch 峰值分别为 2.604 / 5.478 GiB，不代表长视频或其他分辨率的显存需求。
+- 原生 VIDEO、逐帧反相 hint、Alpha、30000/1001 帧率、音频和源元数据保留；报告继续追加到 VIDEO 元数据。
+- 真实取消和注入 OOM 验证了卸载、临时文件和线程清理；OOM 测试保留真实 64 MiB CUDA 激活，但未耗尽整块 GPU。
+- 这些本机结果不确定云端其他显存占用的归属，也不保证云端不会 OOM。
+
+## 历史本机验证（2026-11-26）
+
+以下为源插件和初次 RH 接入记录；当时只调整分类、注册、CLI默认目录查找及打包。公开集成和再分发授权已由贡献者确认，上游许可证及第三方声明完整保留。
 
 - ComfyUI 0.45.0 / Python 3.12.10 / RTX 3060 12GB。
 - 直接复用 NumPy 2.4.4、Transformers 5.11.0、timm 1.0.27、OpenCV 4.13.0。

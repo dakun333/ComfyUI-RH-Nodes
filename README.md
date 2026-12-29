@@ -294,7 +294,7 @@ ST1/PO1是风险回撤，不是真实退化判断；可能少删近轮廓真纹�
 
 新增独立节点族，分类均为 `RH-Nodes/matting`；安装依赖见根requirements.txt（增加timm、imageio-ffmpeg、pymatting）。两模块的源码与wheel均不提供权重，checkpoint须另行放入ComfyUI `models/checkpoints/`，不使用Git LFS。
 
-**纯色底去背（宿主依赖版）**（`CorridorKey2Native`）保留源V3 IMAGE/VIDEO接口和六输出。复用ComfyUI现有Python/site-packages，实际推理仍由同解释器的一次性worker执行；不创建python_deps/私有环境，不在执行时运行pip。优先使用已安装utils3d，仅缺失时使用随模块的源码。默认完整checkpoint `corridorkey2_full.safetensors` 约4.94GB，含Stage1/2、C-RADIO、MoGe和RVM，精度不变；存在合法合并文件时不访问原多文件权重。默认文件缺失时首次执行沿用官方固定manifest下载原权重并CPU转换/逐张量验证，需要额外空间。需NVIDIA CUDA及支持V3的ComfyUI，普通SD加载器不能读该checkpoint。Alpha收缩/羽化默认0/0，先灰度腐蚀再Gaussian，只改Alpha，不改预测straight RGB。详见[Native说明](corridorkey2_native/README.md)。
+**纯色底去背（宿主依赖版）**（`CorridorKey2Native`）保留源V3 IMAGE/VIDEO接口和六输出。复用ComfyUI现有Python/site-packages，实际推理在主进程执行，基础模型和Stage1/2通过ModelPatcher管理；不创建python_deps/私有环境，不在执行时运行pip。优先使用已安装utils3d，仅缺失时使用随模块的源码。默认完整checkpoint `corridorkey2_full.safetensors` 约4.94GB，含Stage1/2、C-RADIO、MoGe和RVM，精度不变；存在合法合并文件时不访问原多文件权重。默认文件缺失时首次执行沿用官方固定manifest下载原权重并CPU转换/逐张量验证，需要额外空间。需NVIDIA CUDA及支持V3的ComfyUI，普通SD加载器不能读该checkpoint。Alpha收缩/羽化默认0/0，先灰度腐蚀再Gaussian，只改Alpha，不改预测straight RGB。详见[Native说明](corridorkey2_native/README.md)。
 
 **VRMBG3-V6**保留五节点：模型加载、IMAGE时序去背、原生VIDEO去背、加载视频帧、保存透明MOV+预览。默认私有 `localhalo381_epoch004_s000071232.safetensors`（约844MiB），严格SHA校验；兼容旧V6_ep2，需自行取得合法文件，无自动下载。IMAGE是连续视频序列，temporal默认True，每次调用重置历史；模型像素预算至多1M，输出恢复原生尺寸。FP32权重/BF16前向默认，offload_after默认True。Alpha为1前景，收缩/羽化默认0/0；颜色反算默认关闭，开启后multilevel（PyMatting）或legacy_q，不改变Alpha和模型历史。详见[VRMBG说明](vrmbg3_v6/README.md)。
 
@@ -305,6 +305,14 @@ VRMBG文件VIDEO超过1GiB RGB采用逐帧解码+FP32磁盘映射，保留全部
 本次验证：真实ComfyUI注册31节点；Native版无原weights/vfms目录，仅用合并checkpoint完成两帧256×256 GPU推理，默认IMAGE及Alpha后处理VIDEO与源插件逐值一致。VRMBG默认/Alpha清理/multilevel/legacy_q四组双帧GPU输出与源一致；原生VIDEO帧率和音频、透明qtrle MOV及Alpha16回读、预览载荷通过。检查源码和wheel均无新增权重。全新环境下载转换及长视频/浏览器预览未做本次端到端验证，源记录不替代这些检查。
 
 **1.10.1 修复：**VRMBG3 加载器现在动态读取 ComfyUI `checkpoints` 的文件列表和路径解析，支持 `extra_model_paths.yaml` 中的外部模型目录、子目录及文件链接，并保留旧 VRMBG3 路径。裸文件名仅在子目录匹配唯一时自动定位；重名时选择完整子路径。模型列表、加载和 `IS_CHANGED` 使用相同路径规则，详见 [VRMBG说明](vrmbg3_v6/README.md)。
+
+## Native CorridorKey2 主进程模型管理（1.11.1）
+
+宿主依赖版不再启动独立 CUDA worker。基础模型、Stage1、Stage2 通过 ComfyUI `ModelPatcher` / `load_models_gpu` 管理，成功后保留模型，显存允许时热驻留，按需由管理器卸载；异常/取消时卸载并清理本次临时资源。Native 只缓存一个 checkpoint，随节点对象缓存清除而释放。节点 ID、checkpoint 来源、六输出和模型计算保持不变；`low_vram` 默认改为关闭，显存紧张时可手动开启，已有工作流保存的设置不被覆盖。普通版 `CorridorKey2Matting` 保持原样。
+
+初版迁移已验证低显存和非低显存路径与迁移前同配置五帧输出一致，取消及注入 OOM 清理通过；97 帧 960×960 实际队列及透明 VP9 输出也通过。这些历史验证使用执行后主动卸载的初版，不是新热缓存性能数据。云端其他进程占用的归属仍需平台核实，这些结果不保证云端不再 OOM。详见 [Native说明](corridorkey2_native/README.md)。
+
+VRMBG3 的 IMAGE / 原生 VIDEO 去背统一默认 `offload_after=False`，同样采用“保留模型、尽量热驻留、管理器按需卸载”。显式开启仍主动搬回 CPU 并保留模型；已有工作流的 True 不强制覆盖。每个视频独立重置历史，失败时清理激活并卸载。详见 [VRMBG3 说明](vrmbg3_v6/README.md)。
 
 ## 验证
 

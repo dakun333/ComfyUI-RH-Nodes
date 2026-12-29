@@ -125,7 +125,7 @@ class VRMBG3V6MattingVideo:
     FUNCTION = "infer_video"
     CATEGORY = "RH-Nodes/matting"
 
-    def infer_video(self, model, video, max_pixels=1048576, precision="bf16", temporal=True, offload_after=True, alpha_shrink=0, alpha_feather=0., enable_alpha_unmult=False, color_recovery_method="multilevel"):
+    def infer_video(self, model, video, max_pixels=1048576, precision="bf16", temporal=True, offload_after=False, alpha_shrink=0, alpha_feather=0., enable_alpha_unmult=False, color_recovery_method="multilevel"):
         if not hasattr(video, "get_components"): raise ValueError("Connect native ComfyUI Load Video VIDEO output")
         from comfy_api.latest import InputImpl
         begin = time.perf_counter()

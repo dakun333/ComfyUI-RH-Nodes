@@ -2,10 +2,8 @@
 from pathlib import Path
 import argparse
 import json
-import sys
 
 ROOT = Path(__file__).resolve().parent
-sys.path[:0] = [str(ROOT / "runtime"), str(ROOT)]
 from host_dependencies import dependencies
 from checkpoint_io import convert_checkpoint, default_checkpoint_path
 

@@ -27,7 +27,7 @@ import torch.nn as nn
 
 
 def build_moge_vitb(device='cuda', checkpoint='Ruicheng/moge-2-vitb-normal'):
-    from moge.model.v2 import MoGeModel
+    from ..third_party.MoGe.moge.model.v2 import MoGeModel
     m = MoGeModel.from_pretrained(checkpoint)
     m = m.to(device).eval()
     try:
@@ -56,7 +56,7 @@ def _import_local_cradio(repo_path: Path):
     if not hf_model_path.is_file():
         raise FileNotFoundError(f"C-RADIO snapshot is missing {hf_model_path}")
 
-    package_name = "_corridorkey_cradio_snapshot"
+    package_name = __package__ + ".cradio_snapshot"
     package = sys.modules.get(package_name)
     if package is None:
         package = types.ModuleType(package_name)

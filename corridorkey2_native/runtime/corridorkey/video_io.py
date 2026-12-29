@@ -10,8 +10,6 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-os.environ.setdefault("OPENCV_IO_ENABLE_OPENEXR", "1")
-
 import cv2
 import numpy as np
 import torch
@@ -65,7 +63,7 @@ def raw_clip_name(path: str | os.PathLike) -> str:
 
 def frame_paths(frame_dir: str | os.PathLike) -> list[str]:
     paths: list[str] = []
-    for ext in ("*.exr", "*.png", "*.jpg", "*.jpeg"):
+    for ext in ("*.exr", "*.png", "*.jpg", "*.jpeg", "*.npy"):
         paths.extend(glob.glob(os.path.join(str(frame_dir), ext)))
     return sorted(paths)
 
@@ -125,8 +123,10 @@ def crop_model_chw_to_output(x: np.ndarray, model_native_hw, pad, output_hw):
 
 def read_image_rgb(path: str | os.PathLike):
     path = str(path)
+    if path.lower().endswith(".npy"):
+        return np.load(path, allow_pickle=False)[..., [2, 1, 0]]
     if path.lower().endswith(".exr"):
-        img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+        img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
         if img is None:
             raise FileNotFoundError(path)
         img = img.astype(np.float32, copy=False)
@@ -135,14 +135,15 @@ def read_image_rgb(path: str | os.PathLike):
         if img.ndim == 3:
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         return img
-    img = cv2.imread(path, cv2.IMREAD_COLOR)
+    img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise FileNotFoundError(path)
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
 
 
 def read_hint_image(path: str | os.PathLike) -> np.ndarray:
-    img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    img = (np.load(path, allow_pickle=False) if str(path).lower().endswith(".npy") else
+           cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_UNCHANGED))
     if img is None:
         raise FileNotFoundError(path)
     if img.dtype == np.uint8:
@@ -558,7 +559,9 @@ class SequentialHintFrameDirWindowReader:
 
     def _read_until(self, t_end: int):
         while self.next_t < t_end:
-            frame = cv2.imread(self.paths[self.next_t], cv2.IMREAD_UNCHANGED)
+            path = self.paths[self.next_t]
+            frame = (np.load(path, allow_pickle=False) if path.lower().endswith(".npy") else
+                     cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED))
             self.cache[self.next_t] = preprocess_hint_frame(frame, self.meta)
             self.next_t += 1
 
@@ -710,8 +713,11 @@ class ExrSequenceWriter:
     """
 
     def __init__(self, dir_path: str, fps: float, size: tuple[int, int], *,
-                 channels: int = 3, dtype: str = "half", maxsize: int = 2,
-                 frame_name: str = "frame"):
+                  channels: int = 3, dtype: str = "half", maxsize: int = 2,
+                  frame_name: str = "frame", file_format: str = "exr"):
+        if file_format not in ("exr", "npy"):
+            raise ValueError("sequence format must be exr or npy")
+        self.file_format = file_format
         if dtype not in ("half", "float"):
             raise ValueError(f"exr dtype must be 'half' or 'float', got {dtype!r}")
         self.dir_path = str(dir_path)
@@ -746,15 +752,18 @@ class ExrSequenceWriter:
                     arr = np.clip(arr, -65504.0, 65504.0)
                 for j in range(arr.shape[0]):
                     out_path = os.path.join(
-                        self.dir_path, f"{self.frame_name}_{idx0 + j:06d}.exr")
+                        self.dir_path, f"{self.frame_name}_{idx0 + j:06d}.{self.file_format}")
                     frame = np.ascontiguousarray(arr[j])
                     if frame.shape[-1] == 1:
                         frame = frame[..., 0]
-                    # OpenCV's Windows filename APIs do not support Unicode paths.
-                    ok, encoded = cv2.imencode(".exr", frame, self.imwrite_params)
-                    if not ok:
-                        raise RuntimeError(f"EXR encoding failed: {out_path}")
-                    Path(out_path).write_bytes(encoded.tobytes())
+                    if self.file_format == "npy":
+                        np.save(out_path, frame, allow_pickle=False)
+                    else:
+                        # OpenCV's Windows filename APIs do not support Unicode paths.
+                        ok, encoded = cv2.imencode(".exr", frame, self.imwrite_params)
+                        if not ok:
+                            raise RuntimeError(f"EXR encoding failed: {out_path}")
+                        Path(out_path).write_bytes(encoded.tobytes())
                 self.q.task_done()
         except Exception as exc:
             self.err = exc
@@ -769,14 +778,28 @@ class ExrSequenceWriter:
                 f"{self.channels} channels, got {arr.shape}")
         if arr.dtype != np.float32:
             raise ValueError(f"expected float32 frames, got {arr.dtype}")
-        self.q.put((self.frame_idx, arr))
+        while self.thread.is_alive():
+            if self.err is not None:
+                raise self.err
+            try:
+                self.q.put((self.frame_idx, arr), timeout=.1)
+                break
+            except queue.Full:
+                continue
+        else:
+            raise self.err or RuntimeError("Sequence writer stopped")
         self.frame_idx += arr.shape[0]
 
     def write(self, frame: np.ndarray):
         self.write_many(frame[None])
 
     def release(self):
-        self.q.put(None)
+        while self.thread.is_alive():
+            try:
+                self.q.put(None, timeout=.1)
+                break
+            except queue.Full:
+                continue
         self.thread.join()
         if self.err is not None:
             raise self.err

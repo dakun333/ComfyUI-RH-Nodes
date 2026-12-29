@@ -1,6 +1,6 @@
 """Private VRMBG3 nodes; default localhalo381 ep4. Foreground MASK=1; per-video autoregression, no alpha min/max."""
 from __future__ import annotations
-import contextlib, hashlib, json, math, os, subprocess, threading, time
+import contextlib, hashlib, json, math, os, subprocess, threading, time, traceback
 from pathlib import Path, PureWindowsPath
 from fractions import Fraction
 import av
@@ -93,9 +93,13 @@ class ModelHandle:
         self.model_info = {}
 
     def ensure_loaded(self):
-        identity = (self.path.stat().st_size, self.path.stat().st_mtime_ns)
+        device = mm.get_torch_device()
+        identity = (self.path.stat().st_size, self.path.stat().st_mtime_ns, str(device))
         if self.patcher is not None and self.loaded_identity == identity: return self.patcher
-        if self.patcher is not None: mm.unload_model_and_clones(self.patcher, unload_additional_models=False)
+        if self.patcher is not None:
+            self.offload()
+            self.patcher = None
+            self.loaded_identity = None
         digest = sha256(self.path)
         if digest not in VERIFIED_MODELS:
             raise ValueError("Unverified VRMBG3 weights; SHA256 mismatch. Obtain the authorized checkpoint separately; RH-nodes does not distribute these weights.")
@@ -108,9 +112,16 @@ class ModelHandle:
         from safetensors.torch import load_file
         model = BiRefNet().float().eval()
         model.load_state_dict(load_file(str(self.path), device="cpu"), strict=True)
-        self.patcher = ModelPatcher(ComfyVRMBGWrapper(model).eval(), load_device=mm.get_torch_device(), offload_device=torch.device("cpu"))
+        self.patcher = ModelPatcher(ComfyVRMBGWrapper(model).eval(), load_device=device, offload_device=torch.device("cpu"))
         self.loaded_identity = identity
         return self.patcher
+
+    def offload(self):
+        if self.patcher is not None:
+            mm.unload_model_and_clones(self.patcher, unload_additional_models=False)
+            # Also unwind a partial loading failure before manager registration.
+            self.patcher.detach()
+        mm.soft_empty_cache()
 
 
 def _model_names():
@@ -193,13 +204,32 @@ class VRMBG3V6Matting:
                 "max_pixels": ("INT", {"default": 1048576, "min": 65536, "max": 1048576, "step": 1024}),
                 "precision": (["bf16", "auto", "fp32"],),
                 "temporal": ("BOOLEAN", {"default": True, "tooltip": "Treat IMAGE batch as consecutive frames; resets at every node call. Turn off for unrelated images."}),
-                "offload_after": ("BOOLEAN", {"default": True})},
+                "offload_after": ("BOOLEAN", {"default": False,
+                    "tooltip": "默认保留模型，由 ComfyUI 按需卸载；开启时本次结束后主动卸载到 CPU，仍可复用。"})},
                 "optional": alpha_postprocess_inputs()}
     RETURN_TYPES = ("IMAGE", "MASK", "IMAGE", "STRING")
     RETURN_NAMES = ("rgba", "alpha", "checker_preview", "run_info")
     FUNCTION = "infer"
     CATEGORY = "RH-Nodes/matting"
-    def infer(self, model, images, max_pixels=1048576, precision="bf16", temporal=True, offload_after=True, _file_backed=False, _rgba_buffer=None, alpha_shrink=0, alpha_feather=0., enable_alpha_unmult=False, color_recovery_method="multilevel"):
+    def infer(self, model, images, max_pixels=1048576, precision="bf16", temporal=True, offload_after=False, _file_backed=False, _rgba_buffer=None, alpha_shrink=0, alpha_feather=0., enable_alpha_unmult=False, color_recovery_method="multilevel"):
+        # Include output preparation/cancellation, not just the forward pass.
+        with model.lock:
+            try:
+                return self._infer(model, images, max_pixels, precision, temporal, offload_after,
+                                   _file_backed, _rgba_buffer, alpha_shrink, alpha_feather,
+                                   enable_alpha_unmult, color_recovery_method)
+            except BaseException as ex:
+                traceback.clear_frames(ex.__traceback__)
+                patcher = getattr(model, 'patcher', None)
+                if patcher is not None:
+                    mm.unload_model_and_clones(patcher, unload_additional_models=False)
+                    patcher.detach()
+                    mm.soft_empty_cache()
+                if isinstance(ex, torch.cuda.OutOfMemoryError):
+                    raise RuntimeError("VRMBG3 ran out of VRAM. Lower max_pixels or unload other models; no automatic quality change was applied.") from ex
+                raise
+
+    def _infer(self, model, images, max_pixels, precision, temporal, offload_after, _file_backed, _rgba_buffer, alpha_shrink, alpha_feather, enable_alpha_unmult, color_recovery_method):
         total_start = time.perf_counter()
         if not isinstance(alpha_shrink, int) or alpha_shrink < 0:
             raise ValueError("alpha_shrink must be a nonnegative integer pixel radius")
@@ -239,7 +269,11 @@ class VRMBG3V6Matting:
         cuda_events = []
         with model.lock:
             load_start = time.perf_counter()
+            old_patcher = getattr(model, 'patcher', None)
             patcher = model.ensure_loaded()
+            reused = patcher is old_patcher
+            net = mean = std = previous_rgb = previous_alpha = None
+            x = history = paired = logits = history_alpha = alpha = None
             try:
                 # Native BRIA modules need full FP32 weights; ComfyUI manages other model offloading.
                 mm.load_models_gpu([patcher], memory_required=int(3.5 * (1 << 30) * plan["pixels"] / 1048576), force_full_load=True)
@@ -287,12 +321,14 @@ class VRMBG3V6Matting:
                         forward_alpha_seconds += time.perf_counter() - forward_start
                         previous_rgb, previous_alpha = (x, history_alpha.detach()) if temporal else (None, None)
                         progress.update(1)
-                del previous_rgb, previous_alpha, paired, logits
-            except torch.cuda.OutOfMemoryError as ex:
-                raise RuntimeError("VRMBG3 ran out of VRAM. Lower max_pixels or unload other models; no automatic quality change was applied.") from ex
             finally:
+                # Only weights survive. Never retain per-video activations or
+                # autoregressive history, even when ComfyUI retains an exception.
+                net = mean = std = previous_rgb = previous_alpha = None
+                x = history = paired = logits = history_alpha = alpha = None
                 if offload_after:
                     mm.unload_model_and_clones(patcher, unload_additional_models=False)
+                    patcher.detach()
                     mm.soft_empty_cache()
         render_start = time.perf_counter()
         yy = torch.arange(h).view(h, 1); xx = torch.arange(w).view(1, w)
@@ -325,6 +361,9 @@ class VRMBG3V6Matting:
         info = json.dumps({**getattr(model, "model_info", {}), "frames": n, "native_size": [w, h], "plan": plan,
             "precision": "BF16 forward / FP32 sigmoid" if use_bf16 else "FP32", "temporal": bool(temporal),
             "history_reset": "every infer call", "alpha": "foreground=1, no minmax/threshold",
+            "model_management": "ModelPatcher", "model_reused": reused,
+            "offload_after": bool(offload_after),
+            "model_lifecycle": "retain models; ComfyUI manages residency on demand" if not offload_after else "retain CPU model; explicitly offload after inference",
             "alpha_postprocess": {"shrink_radius_px": alpha_shrink, "feather_sigma_px": alpha_feather,
                                   "order": "shrink then feather", "resolution": "native output", "temporal_history_modified": False},
             "foreground_color_recovery": {"enabled": bool(enable_alpha_unmult),

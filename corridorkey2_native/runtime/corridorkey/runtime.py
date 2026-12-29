@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -127,6 +126,7 @@ class InferenceConfig:
     despill_strength: float = 0.5
     output_format: str = "video"
     exr_dtype: str = "half"
+    sequence_format: str = "exr"
 
 
 # Peak GPU memory in GiB by megapixels of model input, measured at each Hann
@@ -202,11 +202,8 @@ def apply_auto_vram(cfg: InferenceConfig, shape_hw, num_frames: int) -> None:
 
 
 def prepare_runtime_environment(paths: RuntimePaths) -> None:
-    os.environ.setdefault("HF_HUB_OFFLINE", "1")
-    os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-    moge_root = paths.package_root / "third_party/MoGe"
-    if str(moge_root) not in sys.path:
-        sys.path.insert(0, str(moge_root))
+    # All foundation paths are local; do not change the host's import/download policy.
+    paths.validate()
 
 
 def _resolve_package_path(paths: RuntimePaths, value: str | None) -> str | None:
@@ -301,7 +298,7 @@ def _next_or_none(iterator):
 
 @torch.no_grad()
 def precompute_rvm_to_memmap(model, source, meta, rvm_path: Path,
-                             *, chunk: int, reader_kind: str):
+                              *, chunk: int, reader_kind: str, check_interrupt=None):
     assert model.foundations.rvm is not None
     device = next(model.foundations.rvm.parameters()).device
     T_all = int(meta["num_frames"])
@@ -320,33 +317,39 @@ def precompute_rvm_to_memmap(model, source, meta, rvm_path: Path,
     else:
         chunks = iter_frame_dir_chunks(str(source), meta, chunk_size=chunk, need_model=False)
     state = None
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(_next_or_none, chunks)
-        while True:
-            item = future.result()
-            if item is None:
-                break
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(_next_or_none, chunks)
-            t0, _model, display = item
-            Tc = display.shape[0]
-            rgb = display.unsqueeze(0).to(device, non_blocking=True).float()
-            rgb_rvm = F.interpolate(
-                rgb.reshape(Tc, 3, H, W), size=(H_e, W_e),
-                mode="bilinear", align_corners=False,
-            ).reshape(1, Tc, 3, H_e, W_e).clamp(0.0, 1.0)
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                feats, state = model.foundations.rvm(rgb_rvm, state=state)
-            feats_cpu = (feats.float().cpu() - mean) / std
-            out[t0:t0 + Tc] = feats_cpu[0].numpy().astype(np.float16)
-            del rgb, rgb_rvm, feats, feats_cpu, display
-    out.flush()
+            while True:
+                if check_interrupt is not None:
+                    check_interrupt()
+                item = future.result()
+                if item is None:
+                    break
+                future = pool.submit(_next_or_none, chunks)
+                t0, _model, display = item
+                Tc = display.shape[0]
+                rgb = display.unsqueeze(0).to(device, non_blocking=True).float()
+                rgb_rvm = F.interpolate(
+                    rgb.reshape(Tc, 3, H, W), size=(H_e, W_e),
+                    mode="bilinear", align_corners=False,
+                ).reshape(1, Tc, 3, H_e, W_e).clamp(0.0, 1.0)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    feats, state = model.foundations.rvm(rgb_rvm, state=state)
+                feats_cpu = (feats.float().cpu() - mean) / std
+                out[t0:t0 + Tc] = feats_cpu[0].numpy().astype(np.float16)
+                del rgb, rgb_rvm, feats, feats_cpu, display
+    finally:
+        chunks.close()
+        out.flush()
+        out._mmap.close()
     del out
     torch.cuda.empty_cache()
 
 
 @torch.no_grad()
 def precompute_foundations_to_memmap(model, source, meta, prefix: Path,
-                                     *, chunk: int, reader_kind: str):
+                                      *, chunk: int, reader_kind: str, check_interrupt=None):
     device = next(model.foundations.parameters()).device
     T_all = int(meta["num_frames"])
     H, W = meta["shape_hw"]
@@ -372,36 +375,44 @@ def precompute_foundations_to_memmap(model, source, meta, prefix: Path,
         chunks = iter_video_frame_chunks(str(source), meta, chunk_size=chunk, need_model=False)
     else:
         chunks = iter_frame_dir_chunks(str(source), meta, chunk_size=chunk, need_model=False)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(_next_or_none, chunks)
-        while True:
-            item = future.result()
-            if item is None:
-                break
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(_next_or_none, chunks)
-            t0, _model, display = item
-            Tc = display.shape[0]
-            rgb = display.unsqueeze(0).to(device, non_blocking=True)
-            rgb_radio, rgb_moge = _build_foundation_inputs(rgb)
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                ff = model.foundations(
-                    rgb_cradio=rgb_radio.reshape(Tc, 3, *rgb_radio.shape[-2:]),
-                    rgb_moge=rgb_moge.reshape(Tc, 3, *rgb_moge.shape[-2:]),
-                )
-            moge_out[t0:t0 + Tc] = ff["moge"].float().cpu().numpy()
-            if cradio_out is not None:
-                cradio_out[t0:t0 + Tc] = ff["cradio"].float().cpu().numpy()
-            del rgb, rgb_radio, rgb_moge, ff, display
-    moge_out.flush()
-    del moge_out
-    if cradio_out is not None:
-        cradio_out.flush()
-        del cradio_out
+            while True:
+                if check_interrupt is not None:
+                    check_interrupt()
+                item = future.result()
+                if item is None:
+                    break
+                future = pool.submit(_next_or_none, chunks)
+                t0, _model, display = item
+                Tc = display.shape[0]
+                rgb = display.unsqueeze(0).to(device, non_blocking=True)
+                rgb_radio, rgb_moge = _build_foundation_inputs(rgb)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    ff = model.foundations(
+                        rgb_cradio=rgb_radio.reshape(Tc, 3, *rgb_radio.shape[-2:]),
+                        rgb_moge=rgb_moge.reshape(Tc, 3, *rgb_moge.shape[-2:]),
+                    )
+                moge_out[t0:t0 + Tc] = ff["moge"].float().cpu().numpy()
+                if cradio_out is not None:
+                    cradio_out[t0:t0 + Tc] = ff["cradio"].float().cpu().numpy()
+                del rgb, rgb_radio, rgb_moge, ff, display
+    finally:
+        chunks.close()
+        for mapping in (moge_out, cradio_out):
+            if mapping is not None:
+                mapping.flush()
+                mapping._mmap.close()
+    del moge_out, cradio_out
     torch.cuda.empty_cache()
     return paths
 
 
-def _phase1_setup(model, *, stage1_on_gpu: bool = True):
+def _phase1_setup(model, *, stage1_on_gpu: bool = True, model_management=None):
+    if model_management is not None:
+        model_management.set_active("foundations", *(('stage1',) if stage1_on_gpu else ()))
+        return
     model.foundations.cuda()
     # Low-VRAM mode precomputes foundation features first, so stage 1 waits on CPU.
     if stage1_on_gpu:
@@ -412,7 +423,10 @@ def _phase1_setup(model, *, stage1_on_gpu: bool = True):
     torch.cuda.empty_cache()
 
 
-def _phase2_setup(model):
+def _phase2_setup(model, model_management=None):
+    if model_management is not None:
+        model_management.set_active("stage2")
+        return
     model.foundations.cpu()
     model.stage1.cpu()
     torch.cuda.empty_cache()
@@ -430,7 +444,7 @@ def hann_stage1_stream(model, source, meta, *, reader_cls, reader_kind: str,
                        foundation_paths,
                        carry_hint_from_aux: bool,
                        carry_hint_quality: float,
-                       on_baton_frames):
+                       on_baton_frames, check_interrupt=None):
     device = next(model.stage1.parameters()).device
     T_all = int(meta["num_frames"])
     H, W = meta["shape_hw"]
@@ -479,6 +493,8 @@ def hann_stage1_stream(model, source, meta, *, reader_cls, reader_kind: str,
 
     try:
         for i, t0 in enumerate(starts):
+            if check_interrupt is not None:
+                check_interrupt()
             t1 = min(t0 + chunk, T_all)
             Tc = t1 - t0
             model_chunk, display_chunk, review_chunk = reader.window(t0, t1)
@@ -571,9 +587,11 @@ def hann_stage1_stream(model, source, meta, *, reader_cls, reader_kind: str,
         reader.close()
         if hint_reader is not None:
             hint_reader.close()
+        for mapping in (baton_fp16, rvm_map, cradio_map, moge_map):
+            if mapping is not None:
+                mapping.flush()
+                mapping._mmap.close()
 
-    if baton_fp16 is not None:
-        baton_fp16.flush()
     del baton_fp16, live_acc, live_w, rvm_map, cradio_map, moge_map
     torch.cuda.empty_cache()
 
@@ -731,8 +749,9 @@ def _render_predictions_torch(meta: dict, outputs: set[str],
 
 
 def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
-                  writer_cfg: WriterConfig, *, initial_hint_path: str | None,
-                  hint_video_path: str | None):
+                   writer_cfg: WriterConfig, *, initial_hint_path: str | None,
+                   hint_video_path: str | None, model_management=None, progress=None,
+                   check_interrupt=None):
     input_path = str(input_path)
     output_dir = str(output_dir)
     cfg.temp_dir.mkdir(parents=True, exist_ok=True)
@@ -788,9 +807,9 @@ def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
             if use_exr:
                 channels = 4 if name == "cutout" else (1 if name == "alpha" else 3)
                 writers[name] = ExrSequenceWriter(
-                    os.path.join(output_dir, f"{clip_name}_{suffix[name]}_exr"),
+                    os.path.join(output_dir, f"{clip_name}_{suffix[name]}_{cfg.sequence_format}"),
                     fps, (W_out, H_out), channels=channels,
-                    dtype=cfg.exr_dtype, frame_name=suffix[name])
+                    dtype=cfg.exr_dtype, frame_name=suffix[name], file_format=cfg.sequence_format)
             else:
                 ext = ".mov" if name == "cutout" else ".mp4"
                 channels = 4 if name == "cutout" else 3
@@ -838,7 +857,7 @@ def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
             load_initial_hint_frame(initial_hint_path, meta)
             if none_path(initial_hint_path) is not None else None
         )
-        _phase1_setup(model, stage1_on_gpu=not cfg.low_vram)
+        _phase1_setup(model, stage1_on_gpu=not cfg.low_vram, model_management=model_management)
         if cfg.low_vram:
             configure_low_vram_inference(model, cfg)
         rvm_path = cfg.temp_dir / f"{clip_name}_rvm_feat.f16"
@@ -853,7 +872,7 @@ def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
             precompute_rvm_to_memmap(
                 model, input_path, meta, rvm_path,
                 chunk=max(1, min(int(cfg.hann_chunk), 8)),
-                reader_kind=reader_kind)
+                reader_kind=reader_kind, check_interrupt=check_interrupt)
             rvm_feat_path = rvm_path
         else:
             rvm_feat_path = None
@@ -862,21 +881,31 @@ def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
             foundation_paths = precompute_foundations_to_memmap(
                 model, input_path, meta, foundation_prefix,
                 chunk=max(1, int(cfg.low_vram_foundation_chunk)),
-                reader_kind=reader_kind)
-            model.foundations.cpu()
-            model.stage2.cpu()
-            model.stage1.cuda()
-            torch.cuda.empty_cache()
+                reader_kind=reader_kind, check_interrupt=check_interrupt)
+            if model_management is not None:
+                model_management.set_active("stage1")
+            else:
+                model.foundations.cpu()
+                model.stage2.cpu()
+                model.stage1.cuda()
+                torch.cuda.empty_cache()
         else:
-            model.stage2.cuda()
+            if model_management is not None:
+                model_management.set_active("foundations", "stage1", "stage2")
+            else:
+                model.stage2.cuda()
             model.stage2.eval()
             torch.cuda.empty_cache()
 
         stage2_batch = max(1, int(cfg.stage2_batch))
 
+        completed_frames = 0
         def write_prediction_batches(items):
+            nonlocal completed_frames
             device = next(model.stage2.parameters()).device
             for offset in range(0, len(items), stage2_batch):
+                if check_interrupt is not None:
+                    check_interrupt()
                 sub = items[offset:offset + stage2_batch]
                 rgb_t = torch.stack([item[2] for item in sub], dim=0)
                 rgb_t = rgb_t.unsqueeze(0).to(device, non_blocking=True)
@@ -892,6 +921,9 @@ def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
                 rendered = render_fn(meta, cfg.outputs, checker_t, logits[0])
                 for name, frames in rendered.items():
                     writers[name].write_many(frames)
+                completed_frames += len(sub)
+                if progress is not None:
+                    progress(completed_frames, T_all)
                 del logits, baton_t, rgb_t, baton_np, rendered
 
         hann_stage1_stream(
@@ -904,16 +936,19 @@ def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
             rvm_path=rvm_feat_path, foundation_paths=foundation_paths,
             carry_hint_from_aux=cfg.carry_hint,
             carry_hint_quality=cfg.carry_hint_quality,
-            on_baton_frames=None if cfg.low_vram else write_prediction_batches)
+            on_baton_frames=None if cfg.low_vram else write_prediction_batches,
+            check_interrupt=check_interrupt)
 
         if cfg.low_vram:
-            _phase2_setup(model)
+            _phase2_setup(model, model_management=model_management)
             baton = np.memmap(
                 baton_path, dtype=np.float16, mode="r",
                 shape=(T_all, model.stage1.d_16, H // 16, W // 16))
             reader = reader_cls(input_path, meta)
             try:
                 for t0 in range(0, T_all, stage2_batch):
+                    if check_interrupt is not None:
+                        check_interrupt()
                     t1 = min(T_all, t0 + stage2_batch)
                     model_chunk, _display_chunk, _review_chunk = reader.window(t0, t1)
                     items = [
@@ -924,14 +959,17 @@ def run_inference(model, input_path: str, output_dir: str, cfg: InferenceConfig,
                     del model_chunk, _display_chunk, _review_chunk, items
             finally:
                 reader.close()
+                baton._mmap.close()
                 del baton
     finally:
-        for writer in writers.values():
-            writer.release()
-        safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_rvm_feat.f16")
-        safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_baton.f16")
-        safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_foundation_cradio.f32")
-        safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_foundation_moge.f32")
-        torch.cuda.empty_cache()
+        try:
+            for writer in writers.values():
+                writer.release()
+        finally:
+            safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_rvm_feat.f16")
+            safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_baton.f16")
+            safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_foundation_cradio.f32")
+            safe_remove(cfg.temp_dir / f"{raw_clip_name(input_path)}_foundation_moge.f32")
+            torch.cuda.empty_cache()
     print(f"  wrote {len(writers)} output video(s) for {clip_name} "
           f"({T_all} frames @ {W_out}x{H_out})")

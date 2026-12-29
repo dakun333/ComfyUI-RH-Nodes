@@ -1,7 +1,6 @@
 """Optional Manager hook: check existing dependencies, never run pip."""
-from pathlib import Path
-import subprocess
-import sys
+import json
+from host_dependencies import dependencies
 
 if __name__ == "__main__":
-    raise SystemExit(subprocess.call([sys.executable, "-I", str(Path(__file__).with_name("worker.py")), "--check-deps"]))
+    print(json.dumps(dependencies(), indent=2), flush=True)

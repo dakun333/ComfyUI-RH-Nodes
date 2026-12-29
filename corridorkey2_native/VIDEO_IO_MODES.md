@@ -63,4 +63,4 @@ WebM常规FFmpeg VP9解码器可能忽略Alpha；验证时需强制libvpx-vp9解
 
 对应API示例在api_examples目录。原生 VIDEO 示例的默认文件名是 `CorridorKey2_install_test.mp4`；加载后请选择你自己的素材，不会自动复制用户输入文件到Comfy目录。旧IMAGE示例也已更新新控件/端口，并默认images模式。
 
-本包只注册纯色底去背（宿主依赖版）；VIDEO封装/测试服务于该AI节点。worker复用宿主依赖，不创建私有依赖目录。模型从 `checkpoint` 控件选择的专用 CorridorKey 单文件加载，默认 `corridorkey2_full.safetensors`。用户当前8188服务不自动重启；文件修改后需重启ComfyUI，旧画布如不出现新控件请删除并重新添加节点。
+本包只注册纯色底去背（宿主依赖版）；模型在 ComfyUI 主进程使用宿主依赖和 ModelPatcher 管理。模型从 `checkpoint` 控件选择的专用 CorridorKey 单文件加载，默认 `corridorkey2_full.safetensors`。修改插件文件后需重启 ComfyUI 才生效。

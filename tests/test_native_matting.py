@@ -4,12 +4,14 @@ import gc
 import hashlib
 import importlib
 import json
+import inspect
 from pathlib import Path
 import sys
 import tempfile
 import threading
 import types
 import unittest
+import weakref
 from unittest.mock import Mock, patch
 
 import cv2
@@ -201,6 +203,64 @@ class VRMBGWrapperTests(unittest.TestCase):
         settings = self.nodes.VRMBG3V6Matting.INPUT_TYPES()['optional']
         self.assertFalse(settings['enable_alpha_unmult'][1]['default'])
         self.assertEqual(settings['color_recovery_method'][1]['default'], 'multilevel')
+
+    def test_both_matting_nodes_default_to_manager_controlled_residency(self):
+        for cls, method in ((self.nodes.VRMBG3V6Matting, 'infer'), (self.nodes.VRMBG3V6MattingVideo, 'infer_video')):
+            self.assertFalse(cls.INPUT_TYPES()['required']['offload_after'][1]['default'])
+            self.assertFalse(inspect.signature(getattr(cls, method)).parameters['offload_after'].default)
+
+    def test_hot_model_reused_and_temporal_state_reset_between_calls(self):
+        model, recorded = self.model()
+        patcher = model.ensure_loaded(); patcher.detach = Mock()
+        model.patcher = patcher; model.ensure_loaded = Mock(return_value=patcher)
+        image = torch.rand(2, 64, 64, 3, generator=torch.Generator().manual_seed(16))
+        first = self.nodes.VRMBG3V6Matting().infer(model, image, precision='fp32')
+        second = self.nodes.VRMBG3V6Matting().infer(model, image, precision='fp32')
+        self.assertTrue(torch.equal(first[1], second[1]))
+        self.assertEqual(int(torch.count_nonzero(recorded[2][:, 3:])), 0)
+        self.assertTrue(json.loads(second[3])['model_reused'])
+        self.mm.unload_model_and_clones.assert_not_called()
+        self.mm.soft_empty_cache.assert_not_called()
+        patcher.detach.assert_not_called()
+
+    def test_manual_offload_retains_patcher(self):
+        model, _ = self.model(); patcher = model.ensure_loaded(); patcher.detach = Mock()
+        model.patcher = patcher; model.ensure_loaded = Mock(return_value=patcher)
+        self.nodes.VRMBG3V6Matting().infer(model, torch.full((1, 64, 64, 3), .5), precision='fp32', offload_after=True)
+        self.mm.unload_model_and_clones.assert_called_once_with(patcher, unload_additional_models=False)
+        patcher.detach.assert_called_once()
+        self.assertIs(model.patcher, patcher)
+
+    def test_output_preparation_failure_offloads_retained_model(self):
+        model, _ = self.model(); patcher = model.ensure_loaded(); patcher.detach = Mock()
+        model.patcher = patcher; model.ensure_loaded = Mock(return_value=patcher)
+        with patch.object(self.nodes, 'recover_foreground_rgb', side_effect=RuntimeError('output failed')):
+            with self.assertRaisesRegex(RuntimeError, 'output failed'):
+                self.nodes.VRMBG3V6Matting().infer(model, torch.full((1, 64, 64, 3), .5),
+                                                precision='fp32', enable_alpha_unmult=True)
+        self.mm.unload_model_and_clones.assert_called_once_with(patcher, unload_additional_models=False)
+        patcher.detach.assert_called_once()
+
+    def test_oom_and_cancel_offload_even_when_hot_residency_enabled(self):
+        for error in (torch.cuda.OutOfMemoryError('injected OOM'), RuntimeError('cancelled')):
+            with self.subTest(error=type(error).__name__):
+                activation_ref = []
+                class Network(torch.nn.Module):
+                    def forward(self, paired):
+                        activation = torch.ones(1024)
+                        activation_ref.append(weakref.ref(activation))
+                        raise error
+                patcher = types.SimpleNamespace(model=Network(), detach=Mock())
+                model = types.SimpleNamespace(lock=threading.RLock(), patcher=patcher,
+                                              ensure_loaded=lambda: patcher, model_info={})
+                self.mm.unload_model_and_clones.reset_mock()
+                with self.assertRaises(RuntimeError) as caught:
+                    self.nodes.VRMBG3V6Matting().infer(model, torch.full((1, 64, 64, 3), .5), precision='fp32')
+                gc.collect()
+                self.assertIsNone(activation_ref[0]())
+                self.mm.unload_model_and_clones.assert_called_once_with(patcher, unload_additional_models=False)
+                patcher.detach.assert_called_once()
+                self.assertIs(model.patcher, patcher)
 
     def test_pinned_bria_architecture_byte_hashes(self):
         folder = ROOT / 'vrmbg3_v6/vendor/bria_vrmbg3'
