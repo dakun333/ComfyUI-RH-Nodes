@@ -45,7 +45,9 @@ class NodeCollectionSmokeTests(unittest.TestCase):
             optional_ids.add('CorridorKey2Native')
         if hasattr(self.package, '_VRMBG_MAPPINGS'):
             optional_ids.update({'VRMBG3V6Loader', 'VRMBG3V6Matting', 'VRMBG3V6LoadVideo',
-                                 'VRMBG3V6SaveVideo', 'VRMBG3V6MattingVideo'})
+                                  'VRMBG3V6SaveVideo', 'VRMBG3V6MattingVideo'})
+        if hasattr(self.package, '_TRANSPARENT_SPLIT_MAPPINGS'):
+            optional_ids.update({'TransparentCanvasSplit', 'TransparentCanvasParticleReorder'})
         self.assertEqual(
             set(self.package.NODE_CLASS_MAPPINGS),
             {

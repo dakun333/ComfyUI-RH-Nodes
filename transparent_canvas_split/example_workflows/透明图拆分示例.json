@@ -1,0 +1,426 @@
+{
+  "id": "66e8e39d-3f96-4152-b697-c6f241e7bd8c",
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 8,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadImage",
+      "pos": [
+        18,
+        81
+      ],
+      "size": [
+        278,
+        293
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1,
+            4
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            2,
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage",
+        "cnr_id": "comfy-core"
+      },
+      "widgets_values": [
+        "transparent_split_demo.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "transparent_split_demo.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 2,
+      "type": "Note",
+      "pos": [
+        18,
+        440
+      ],
+      "size": [
+        278,
+        272
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "title": "运行示例",
+      "widgets_values": [
+        "在「加载图像」选择同目录的 transparent_split_demo.png，然后点击「运行」。\n\n网格型输出 4 张小画布。两只耳环在同一格，会一起输出。开启「输出完整画布」可保留原位，此时内容居中失效。\n\n粒子型输出 5 张原图尺寸的透明图层。重组节点用相对间距 1 保持原位，调到 1.5 可以拉开。"
+      ],
+      "widgets_values_named": {
+        "text": "在「加载图像」选择同目录的 transparent_split_demo.png，然后点击「运行」。\n\n网格型输出 4 张小画布。两只耳环在同一格，会一起输出。开启「输出完整画布」可保留原位，此时内容居中失效。\n\n粒子型输出 5 张原图尺寸的透明图层。重组节点用相对间距 1 保持原位，调到 1.5 可以拉开。"
+      }
+    },
+    {
+      "id": 3,
+      "type": "TransparentCanvasSplit",
+      "pos": [
+        366,
+        86
+      ],
+      "size": [
+        294,
+        220
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 1
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "shape": 7,
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "RGBA 画布",
+          "type": "IMAGE",
+          "shape": 6,
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "粒子布局",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TransparentCanvasSplit"
+      },
+      "widgets_values": [
+        "网格型",
+        2,
+        2,
+        true,
+        false
+      ],
+      "widgets_values_named": {
+        "mode": "网格型",
+        "mode.rows": 2,
+        "mode.columns": 2,
+        "mode.center_content": true,
+        "full_canvas": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "PreviewImage",
+      "pos": [
+        718,
+        86
+      ],
+      "size": [
+        294,
+        233
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core"
+      },
+      "title": "网格预览 · 4 张"
+    },
+    {
+      "id": 5,
+      "type": "TransparentCanvasSplit",
+      "pos": [
+        366,
+        444
+      ],
+      "size": [
+        294,
+        175
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 4
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "shape": 7,
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "RGBA 画布",
+          "type": "IMAGE",
+          "shape": 6,
+          "links": [
+            6
+          ]
+        },
+        {
+          "name": "粒子布局",
+          "type": "STRING",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TransparentCanvasSplit"
+      },
+      "widgets_values": [
+        "粒子型",
+        193,
+        8,
+        true
+      ],
+      "widgets_values_named": {
+        "mode": "粒子型",
+        "mode.alpha_threshold": 193,
+        "mode.padding": 8,
+        "full_canvas": true
+      }
+    },
+    {
+      "id": 6,
+      "type": "TransparentCanvasParticleReorder",
+      "pos": [
+        718,
+        444
+      ],
+      "size": [
+        294,
+        253
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "name": "layout",
+          "type": "STRING",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "RGBA 画布",
+          "type": "IMAGE",
+          "shape": 6,
+          "links": [
+            8
+          ]
+        },
+        {
+          "name": "调整后布局",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TransparentCanvasParticleReorder"
+      },
+      "widgets_values": [
+        1.0
+      ],
+      "widgets_values_named": {
+        "spacing": 1.0
+      }
+    },
+    {
+      "id": 7,
+      "type": "PreviewImage",
+      "pos": [
+        1073,
+        444
+      ],
+      "size": [
+        294,
+        253
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core"
+      },
+      "title": "粒子图层预览 · 5 张"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      1,
+      1,
+      3,
+      1,
+      "MASK"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      1,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      1,
+      1,
+      5,
+      1,
+      "MASK"
+    ],
+    [
+      6,
+      5,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      7,
+      5,
+      1,
+      6,
+      1,
+      "STRING"
+    ],
+    [
+      8,
+      6,
+      0,
+      7,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "网格型 · 每格一张",
+      "bounding": [
+        335,
+        5,
+        707,
+        339
+      ],
+      "color": "#3f687c",
+      "font_size": 23,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "粒子型 · 每个独立岛一张",
+      "bounding": [
+        335,
+        363,
+        1062,
+        361
+      ],
+      "color": "#506e58",
+      "font_size": 23,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.76,
+      "offset": [
+        46,
+        126
+      ]
+    },
+    "frontendVersion": "1.59.4"
+  },
+  "version": 0.4
+}
