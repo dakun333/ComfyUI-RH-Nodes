@@ -1,6 +1,6 @@
 # VRMBG3-V6：私有模型时序去背
 
-RH-nodes独立模块 `vrmbg3_v6/`，分类 `RH-Nodes/matting`，保留五个节点和ID：
+RH-nodes独立模块 `node_families/vrmbg3_v6/`，分类 `RH-Nodes/matting`，保留五个节点和ID：
 
 | ID | 用途 |
 | --- | --- |

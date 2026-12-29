@@ -5,7 +5,7 @@
 
 ## 安装和使用
 
-1. 安装 RH-nodes；模块位于 `corridorkey2_native/`，分类 `RH-Nodes/matting`。额外依赖已合并到根 `requirements.txt`：
+1. 安装 RH-nodes；模块位于 `node_families/corridorkey2_native/`，分类 `RH-Nodes/matting`。额外依赖已合并到根 `requirements.txt`：
    **`timm`、`opencv-python`（OpenCV）**，不锁版本。
    使用支持安装节点 requirements 的管理器补齐缺失依赖；若手动安装，只需在
    **启动 ComfyUI 的同一个 Python 环境**中执行 `python -m pip install -r requirements.txt`。
@@ -70,7 +70,7 @@ RVM 原始 NPZ 中原推理代码不会加载的预训练辅助张量不写入�
 可选的只读检查（不是安装步骤）：
 
 ```powershell
-& "C:\path\to\ComfyUI\.venv\Scripts\python.exe" "C:\path\to\ComfyUI\custom_nodes\ComfyUI-RH-Nodes\corridorkey2_native\install.py"
+& "C:\path\to\ComfyUI\.venv\Scripts\python.exe" "C:\path\to\ComfyUI\custom_nodes\ComfyUI-RH-Nodes\node_families\corridorkey2_native\install.py"
 ```
 
 ## Alpha 收缩与羽化

@@ -784,11 +784,11 @@ class MekajikiMaskedUnMult:
                 )
 
         if allow_alpha_adjustment:
-            from .unmult_alpha_recovery import recover_gray17
+            from .alpha_recovery import recover_gray17
 
         recovered = []
         adjusted_alphas = [] if allow_alpha_adjustment else None
-        from .unmult_thin_edge_bypass import detect_thin_edge, is_near_black_background
+        from .thin_edge_bypass import detect_thin_edge, is_near_black_background
 
         for sample_rgb, sample_alpha in zip(rgb, alpha):
             background = self._estimate_uniform_background(sample_rgb, sample_alpha)

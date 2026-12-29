@@ -8,7 +8,7 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-ROOT = Path(__file__).resolve().parents[1] / 'seedream_color_reuse'
+ROOT = Path(__file__).resolve().parents[1] / 'node_families/seedream_color_reuse'
 spec=importlib.util.spec_from_file_location('seedream_modes_test_plugin',ROOT/'__init__.py',submodule_search_locations=[str(ROOT)])
 pkg=importlib.util.module_from_spec(spec);sys.modules[spec.name]=pkg;spec.loader.exec_module(pkg)
 from seedream_modes_test_plugin import nodes

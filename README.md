@@ -218,9 +218,9 @@ OPR 为 CPU 管线。全分辨率光流、图割、Poisson 和诊断缓存可能
 
 八个输出按原顺序保留：校正 RGBA 图层、复用预览、严格复用 MASK、前后两帧差异热力图、MAE before/after/reduction、单张 straight RGBA `拼接结果`。MAE 只在双方完全不透明的共同像素统计，无共同不透明区域时报错。`heatmap_max` 默认 40，范围 1–255。输出张量位于 CPU。
 
-示例位于 [seedream_color_reuse/examples](seedream_color_reuse/examples)。示例图片并未随仓库提供，运行前需替换参考图和图层目录；已有工作流节点 ID、参数及输出索引均保留。请使用原始模型图层重跑，避免循环输入已经校色的结果。保护、材质和轮廓判断是启发式，并不保证所有素材视觉完美；大图多层可能占用较多内存。
+示例位于 [node_families/seedream_color_reuse/examples](node_families/seedream_color_reuse/examples)。示例图片并未随仓库提供，运行前需替换参考图和图层目录；已有工作流节点 ID、参数及输出索引均保留。请使用原始模型图层重跑，避免循环输入已经校色的结果。保护、材质和轮廓判断是启发式，并不保证所有素材视觉完美；大图多层可能占用较多内存。
 
-迁移时请停用独立目录 `ComfyUI-Seedream-Layer-Color-Reuse-V64`，避免重复注册。节点及引擎由贡献者确认为原创并同意 MIT 发布；源引擎快照哈希记录于 `seedream_color_reuse/core_provenance.json`。
+迁移时请停用独立目录 `ComfyUI-Seedream-Layer-Color-Reuse-V64`，避免重复注册。节点及引擎由贡献者确认为原创并同意 MIT 发布；源引擎快照哈希记录于 `node_families/seedream_color_reuse/core_provenance.json`。
 
 ## 共享颜色宽带去竖纹
 
@@ -261,8 +261,8 @@ Load Image.MASK  → 共享颜色宽带去竖纹.mask
 
 新增两个独立节点，均分类 `RH-Nodes/matting`，参数默认及六个输出顺序保留：`foreground_rgb / alpha / rgba / checker_preview / report / video`。Alpha 为 1前景、0透明，RGB 为 straight/未预乘。纯光效节点类名和 ID 为 `PureLightMatting`，旧版光效节点需重新添加并接线，附带示例已更新。
 
-- **纯色底去背**（`CorridorKey2Matting`）：CorridorKey 2.0 模型，支持 IMAGE 帧批次或原生 VIDEO 二选一。第一次实际执行自动安装模块内私有依赖并下载约 5.08GB 固定模型，启动扫描不安装。需要 Windows x64、CPython3.12、NVIDIA CUDA 和可用的宿主 torch/torchvision、pip、Git、网络。不会升级宿主 NumPy/Transformers/torch。固定模型代码提交及权重哈希保留在 `corridorkey2/assets_manifest.json`。详细安装、参数及限制见 [安装说明](corridorkey2/INSTALL.zh-CN.md) 和 [VIDEO说明](corridorkey2/VIDEO_IO_MODES.md)。
-- **纯光效去背**（`PureLightMatting`）：无模型、无下载的原创 Auto Q / UnMult 光效算法，仅用于黑/近黑均匀底烟花、火花、辉光等。无需 Mask，CPU/GPU 逐帧处理。auto_background 默认开启；纯黑源可关闭固定 B=0，避免底色估计跳变。black_threshold 默认0（0–255）、dither 默认0（0–1），提高黑点会丢弱光；白底补偿为估计。人物及实心物体请使用适当的模型节点。详见 [用途及参数](pure_light_matting/README.md) 和 [数学说明](pure_light_matting/LIGHT_EFFECTS.md)。
+- **纯色底去背**（`CorridorKey2Matting`）：CorridorKey 2.0 模型，支持 IMAGE 帧批次或原生 VIDEO 二选一。第一次实际执行自动安装模块内私有依赖并下载约 5.08GB 固定模型，启动扫描不安装。需要 Windows x64、CPython3.12、NVIDIA CUDA 和可用的宿主 torch/torchvision、pip、Git、网络。不会升级宿主 NumPy/Transformers/torch。固定模型代码提交及权重哈希保留在 `node_families/corridorkey2/assets_manifest.json`。详细安装、参数及限制见 [安装说明](node_families/corridorkey2/INSTALL.zh-CN.md) 和 [VIDEO说明](node_families/corridorkey2/VIDEO_IO_MODES.md)。
+- **纯光效去背**（`PureLightMatting`）：无模型、无下载的原创 Auto Q / UnMult 光效算法，仅用于黑/近黑均匀底烟花、火花、辉光等。无需 Mask，CPU/GPU 逐帧处理。auto_background 默认开启；纯黑源可关闭固定 B=0，避免底色估计跳变。black_threshold 默认0（0–255）、dither 默认0（0–1），提高黑点会丢弱光；白底补偿为估计。人物及实心物体请使用适当的模型节点。详见 [用途及参数](node_families/pure_light_matting/README.md) 和 [数学说明](node_families/pure_light_matting/LIGHT_EFFECTS.md)。
 
 两者 output_mode 默认 images，video 模式仅生成 RGBA VIDEO 和报告，不分配全批 RGB/Mask/棋盘副本；未选输出分支使用 ExecutionBlocker。VIDEO 保留源帧率、音频及元数据，IMAGE→VIDEO 使用 fps（默认24）。原生 VIDEO 要求支持相应 ComfyUI API。并非流式解码，长视频仍需要输入和结果内存、CorridorKey 还需临时磁盘。
 
@@ -286,7 +286,7 @@ PureLightMatting 由贡献者确认原创及公开发布权，授权 MIT。Corri
 
 随包 CNN 权重约101KiB，首次执行有Numba JIT耗时，需要可写缓存位置；安装依赖见根 requirements.txt（numba>=0.65.1、threadpoolctl>=3.6.0）。源环境使用NumPy2.4.4/SciPy1.17.1/Pillow12.2/OpenCV4.13，接入保留根现有下限；需支持 `comfy_api.latest.io` 的 ComfyUI，缺少V3时不注册此节点。
 
-ST1/PO1是风险回撤，不是真实退化判断；可能少删近轮廓真纹、留下弱尖峰和残留，不保证无损。IMAGE不传递ICC。详细原算法说明见 [Y367说明](y367_destripe/README.md)，原创及权重MIT授权、冻结哈希见第三方声明和source_snapshot.json。安装统一插件后将独立Y367-FAST备份移至custom_nodes外，避免重复ID。
+ST1/PO1是风险回撤，不是真实退化判断；可能少删近轮廓真纹、留下弱尖峰和残留，不保证无损。IMAGE不传递ICC。详细原算法说明见 [Y367说明](node_families/y367_destripe/README.md)，原创及权重MIT授权、冻结哈希见第三方声明和source_snapshot.json。安装统一插件后将独立Y367-FAST备份移至custom_nodes外，避免重复ID。
 
 原1.9.0接入完成源输出差分验证；1.9.1清理后重新核对保留节点与合并前CF1异常保护数值一致。根依赖较低版本组合未逐一验证。Numba缓存包含导入模块名，移动插件或以临时名称进行测试后须使用独立NUMBA_CACHE_DIR或清理该插件的旧JIT缓存再启动；测试建议使用临时缓存，避免写入生产插件缓存。
 
@@ -294,9 +294,9 @@ ST1/PO1是风险回撤，不是真实退化判断；可能少删近轮廓真纹�
 
 新增独立节点族，分类均为 `RH-Nodes/matting`；安装依赖见根requirements.txt（增加timm、imageio-ffmpeg、pymatting）。两模块的源码与wheel均不提供权重，checkpoint须另行放入ComfyUI `models/checkpoints/`，不使用Git LFS。
 
-**纯色底去背（宿主依赖版）**（`CorridorKey2Native`）保留源V3 IMAGE/VIDEO接口和六输出。复用ComfyUI现有Python/site-packages，实际推理在主进程执行，基础模型和Stage1/2通过ModelPatcher管理；不创建python_deps/私有环境，不在执行时运行pip。优先使用已安装utils3d，仅缺失时使用随模块的源码。默认完整checkpoint `corridorkey2_full.safetensors` 约4.94GB，含Stage1/2、C-RADIO、MoGe和RVM，精度不变；存在合法合并文件时不访问原多文件权重。默认文件缺失时首次执行沿用官方固定manifest下载原权重并CPU转换/逐张量验证，需要额外空间。需NVIDIA CUDA及支持V3的ComfyUI，普通SD加载器不能读该checkpoint。Alpha收缩/羽化默认0/0，先灰度腐蚀再Gaussian，只改Alpha，不改预测straight RGB。详见[Native说明](corridorkey2_native/README.md)。
+**纯色底去背（宿主依赖版）**（`CorridorKey2Native`）保留源V3 IMAGE/VIDEO接口和六输出。复用ComfyUI现有Python/site-packages，实际推理在主进程执行，基础模型和Stage1/2通过ModelPatcher管理；不创建python_deps/私有环境，不在执行时运行pip。优先使用已安装utils3d，仅缺失时使用随模块的源码。默认完整checkpoint `corridorkey2_full.safetensors` 约4.94GB，含Stage1/2、C-RADIO、MoGe和RVM，精度不变；存在合法合并文件时不访问原多文件权重。默认文件缺失时首次执行沿用官方固定manifest下载原权重并CPU转换/逐张量验证，需要额外空间。需NVIDIA CUDA及支持V3的ComfyUI，普通SD加载器不能读该checkpoint。Alpha收缩/羽化默认0/0，先灰度腐蚀再Gaussian，只改Alpha，不改预测straight RGB。详见[Native说明](node_families/corridorkey2_native/README.md)。
 
-**VRMBG3-V6**保留五节点：模型加载、IMAGE时序去背、原生VIDEO去背、加载视频帧、保存透明MOV+预览。默认私有 `localhalo381_epoch004_s000071232.safetensors`（约844MiB），严格SHA校验；兼容旧V6_ep2，需自行取得合法文件，无自动下载。IMAGE是连续视频序列，temporal默认True，每次调用重置历史；模型像素预算至多1M，输出恢复原生尺寸。FP32权重/BF16前向默认，offload_after默认True。Alpha为1前景，收缩/羽化默认0/0；颜色反算默认关闭，开启后multilevel（PyMatting）或legacy_q，不改变Alpha和模型历史。详见[VRMBG说明](vrmbg3_v6/README.md)。
+**VRMBG3-V6**保留五节点：模型加载、IMAGE时序去背、原生VIDEO去背、加载视频帧、保存透明MOV+预览。默认私有 `localhalo381_epoch004_s000071232.safetensors`（约844MiB），严格SHA校验；兼容旧V6_ep2，需自行取得合法文件，无自动下载。IMAGE是连续视频序列，temporal默认True，每次调用重置历史；模型像素预算至多1M，输出恢复原生尺寸。FP32权重/BF16前向默认，offload_after默认True。Alpha为1前景，收缩/羽化默认0/0；颜色反算默认关闭，开启后multilevel（PyMatting）或legacy_q，不改变Alpha和模型历史。详见[VRMBG说明](node_families/vrmbg3_v6/README.md)。
 
 VRMBG文件VIDEO超过1GiB RGB采用逐帧解码+FP32磁盘映射，保留全部帧及时序，临时盘需求另见说明；VFR拒绝，不静默重定时。保存透明ProRes4444或qtrle MOV、棋盘MP4、可选16位Alpha和元数据，音频显式传接；预览JS位于根web/，重启后端并刷新浏览器加载。Native输出VIDEO保留源帧率/音频，images/video输出分支互斥。
 
@@ -304,21 +304,27 @@ VRMBG文件VIDEO超过1GiB RGB采用逐帧解码+FP32磁盘映射，保留全部
 
 本次验证：真实ComfyUI注册31节点；Native版无原weights/vfms目录，仅用合并checkpoint完成两帧256×256 GPU推理，默认IMAGE及Alpha后处理VIDEO与源插件逐值一致。VRMBG默认/Alpha清理/multilevel/legacy_q四组双帧GPU输出与源一致；原生VIDEO帧率和音频、透明qtrle MOV及Alpha16回读、预览载荷通过。检查源码和wheel均无新增权重。全新环境下载转换及长视频/浏览器预览未做本次端到端验证，源记录不替代这些检查。
 
-**1.10.1 修复：**VRMBG3 加载器现在动态读取 ComfyUI `checkpoints` 的文件列表和路径解析，支持 `extra_model_paths.yaml` 中的外部模型目录、子目录及文件链接，并保留旧 VRMBG3 路径。裸文件名仅在子目录匹配唯一时自动定位；重名时选择完整子路径。模型列表、加载和 `IS_CHANGED` 使用相同路径规则，详见 [VRMBG说明](vrmbg3_v6/README.md)。
+**1.10.1 修复：**VRMBG3 加载器现在动态读取 ComfyUI `checkpoints` 的文件列表和路径解析，支持 `extra_model_paths.yaml` 中的外部模型目录、子目录及文件链接，并保留旧 VRMBG3 路径。裸文件名仅在子目录匹配唯一时自动定位；重名时选择完整子路径。模型列表、加载和 `IS_CHANGED` 使用相同路径规则，详见 [VRMBG说明](node_families/vrmbg3_v6/README.md)。
 
 ## Native CorridorKey2 主进程模型管理（1.11.1）
 
 宿主依赖版不再启动独立 CUDA worker。基础模型、Stage1、Stage2 通过 ComfyUI `ModelPatcher` / `load_models_gpu` 管理，成功后保留模型，显存允许时热驻留，按需由管理器卸载；异常/取消时卸载并清理本次临时资源。Native 只缓存一个 checkpoint，随节点对象缓存清除而释放。节点 ID、checkpoint 来源、六输出和模型计算保持不变；`low_vram` 默认改为关闭，显存紧张时可手动开启，已有工作流保存的设置不被覆盖。普通版 `CorridorKey2Matting` 保持原样。
 
-初版迁移已验证低显存和非低显存路径与迁移前同配置五帧输出一致，取消及注入 OOM 清理通过；97 帧 960×960 实际队列及透明 VP9 输出也通过。这些历史验证使用执行后主动卸载的初版，不是新热缓存性能数据。云端其他进程占用的归属仍需平台核实，这些结果不保证云端不再 OOM。详见 [Native说明](corridorkey2_native/README.md)。
+初版迁移已验证低显存和非低显存路径与迁移前同配置五帧输出一致，取消及注入 OOM 清理通过；97 帧 960×960 实际队列及透明 VP9 输出也通过。这些历史验证使用执行后主动卸载的初版，不是新热缓存性能数据。云端其他进程占用的归属仍需平台核实，这些结果不保证云端不再 OOM。详见 [Native说明](node_families/corridorkey2_native/README.md)。
 
-VRMBG3 的 IMAGE / 原生 VIDEO 去背统一默认 `offload_after=False`，同样采用“保留模型、尽量热驻留、管理器按需卸载”。显式开启仍主动搬回 CPU 并保留模型；已有工作流的 True 不强制覆盖。每个视频独立重置历史，失败时清理激活并卸载。详见 [VRMBG3 说明](vrmbg3_v6/README.md)。
+VRMBG3 的 IMAGE / 原生 VIDEO 去背统一默认 `offload_after=False`，同样采用“保留模型、尽量热驻留、管理器按需卸载”。显式开启仍主动搬回 CPU 并保留模型；已有工作流的 True 不强制覆盖。每个视频独立重置历史，失败时清理激活并卸载。详见 [VRMBG3 说明](node_families/vrmbg3_v6/README.md)。
 
 ## 透明图拆分 / 粒子重组（1.12.0）
 
 新增两个独立 V3 节点，分类 `RH-Nodes/matting`：**透明图拆分**（`TransparentCanvasSplit`）按网格或 Alpha 连通区域拆成 RGBA 列表；**粒子重组**（`TransparentCanvasParticleReorder`）读取粒子布局，调整相对间距并预览。支持批次、小画布/完整画布；保留源 ID、参数、默认值、输出和算法，不新增依赖或模型。
 
-透明 mask 使用 Load Image 的白色=透明约定；去背节点的前景 MASK 需先反相。原独立插件不应与 RH-nodes 同时启用，以免同名 ID 重复注册。输入输出、阈值、自动网格限制、示例和 MIT 授权见 [模块说明](transparent_canvas_split/README.md)。
+透明 mask 使用 Load Image 的白色=透明约定；去背节点的前景 MASK 需先反相。原独立插件不应与 RH-nodes 同时启用，以免同名 ID 重复注册。输入输出、阈值、自动网格限制、示例和 MIT 授权见 [模块说明](node_families/transparent_canvas_split/README.md)。
+
+## 目录维护（1.12.1）
+
+节点实现统一位于 `node_families/<节点族>/`，入口 `__init__.py` 只导出 ComfyUI 注册表和前端目录；原有逐族导入及异常隔离原样放在 `registration.py`。`web/`、`tests/`、`docs/`、`skills/` 保留根目录。此次仅调整位置和导入/资源引用，不改节点 ID、接口、算法、默认值或模型生命周期。
+
+目录说明、节点族索引和旧本地资源迁移注意事项见 [维护目录说明](docs/DIRECTORY_LAYOUT.md)。使用旧版本的普通 CorridorKey2 或模块内模型目录时，更新前先备份被 Git 忽略的私有依赖、下载权重和缓存，停后端后迁移到对应新目录；宿主 `ComfyUI/models/checkpoints` 不需要移动。
 
 ## 验证
 

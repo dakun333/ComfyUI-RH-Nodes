@@ -15,7 +15,7 @@ PACKAGE = 'rh_reference_fallback_tests'
 package = types.ModuleType(PACKAGE)
 package.__path__ = [str(ROOT)]
 sys.modules[PACKAGE] = package
-nodes = importlib.import_module(PACKAGE + '.nodes')
+nodes = importlib.import_module(PACKAGE + '.node_families.reference_color_restore.nodes')
 
 
 class ReferenceFallbackTests(unittest.TestCase):
@@ -148,7 +148,7 @@ class ReferenceFallbackTests(unittest.TestCase):
         self.assertIn('status: skipped_low_foreground', outputs[6])
 
     def test_point_zero_one_percent_boundary_is_accepted(self):
-        algorithm = importlib.import_module(PACKAGE + '.algorithm')
+        algorithm = importlib.import_module(PACKAGE + '.node_families.reference_color_restore.algorithm')
         ai = np.zeros((1000, 1000, 3))
         ai[500:508, 500:513] = (.2, .5, .8)
         foreground, _, _ = algorithm.segment_solid_background(

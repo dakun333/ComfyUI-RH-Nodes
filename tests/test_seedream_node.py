@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-ROOT = Path(__file__).resolve().parents[1] / 'seedream_color_reuse'
+ROOT = Path(__file__).resolve().parents[1] / 'node_families/seedream_color_reuse'
 spec = importlib.util.spec_from_file_location(
     'seedream_v64_test_plugin', ROOT / '__init__.py',
     submodule_search_locations=[str(ROOT)])

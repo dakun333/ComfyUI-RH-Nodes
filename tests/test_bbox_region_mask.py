@@ -7,7 +7,7 @@ import torch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('bbox_region_mask_tests', ROOT / 'bbox_mask_reference.py')
+spec = importlib.util.spec_from_file_location('bbox_region_mask_tests', ROOT / 'node_families/bbox_mask_reference/nodes.py')
 bbox = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bbox)
 

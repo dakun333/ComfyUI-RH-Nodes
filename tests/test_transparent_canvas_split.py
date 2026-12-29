@@ -31,7 +31,7 @@ class TransparentCanvasTests(unittest.TestCase):
         package_context('rh_transparent_tests', 'transparent_canvas_split')
         self.nodes = importlib.import_module('rh_transparent_tests')
         # package_context creates only a namespace. Execute the module itself.
-        spec = importlib.util.spec_from_file_location('rh_transparent_tests.impl', Path(__file__).resolve().parents[1] / 'transparent_canvas_split/__init__.py')
+        spec = importlib.util.spec_from_file_location('rh_transparent_tests.impl', Path(__file__).resolve().parents[1] / 'node_families/transparent_canvas_split/__init__.py')
         self.nodes = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.nodes)
 
     def image(self, batch=1):
@@ -96,7 +96,7 @@ class TransparentCanvasTests(unittest.TestCase):
 
     def test_registered_ids_and_category_match_rh(self):
         self.assertEqual(set(self.nodes.NODE_CLASS_MAPPINGS), {'TransparentCanvasSplit', 'TransparentCanvasParticleReorder'})
-        source = ast.parse((Path(__file__).resolve().parents[1] / 'transparent_canvas_split/__init__.py').read_text(encoding='utf-8'))
+        source = ast.parse((Path(__file__).resolve().parents[1] / 'node_families/transparent_canvas_split/__init__.py').read_text(encoding='utf-8'))
         cats = [keyword.value.value for call in ast.walk(source) if isinstance(call, ast.Call)
                 for keyword in call.keywords if keyword.arg == 'category']
         self.assertEqual(cats, ['RH-Nodes/matting', 'RH-Nodes/matting'])

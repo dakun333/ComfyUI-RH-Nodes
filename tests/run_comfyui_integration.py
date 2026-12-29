@@ -85,7 +85,7 @@ def main():
 
         from utils.extra_config import load_extra_path_config
         loader = package.NODE_CLASS_MAPPINGS["VRMBG3V6Loader"]
-        vrmbg = importlib.import_module(package.__name__ + ".vrmbg3_v6.nodes")
+        vrmbg = importlib.import_module(package.__name__ + ".node_families.vrmbg3_v6.nodes")
         loader.INPUT_TYPES()  # Populate the native file-list cache before adding paths.
         external = work / "external-model-drive"
         checkpoint = external / "matting" / vrmbg.DEFAULT_MODEL_NAME

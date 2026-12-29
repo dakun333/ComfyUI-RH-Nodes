@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (-not $PythonExe) {
-    $comfyRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+    $comfyRoot = Split-Path (Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
     $candidates = @(
         (Join-Path $comfyRoot '.venv\Scripts\python.exe'),
         (Join-Path (Split-Path $comfyRoot -Parent) 'python_embeded\python.exe')

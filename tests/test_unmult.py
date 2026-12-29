@@ -295,7 +295,7 @@ class UnMultTests(unittest.TestCase):
 
     def test_thin_edge_policy_thresholds_and_missing_evidence(self):
         import importlib
-        policy = importlib.import_module(f"{PACKAGE_NAME}.unmult_thin_edge_bypass")
+        policy = importlib.import_module(f"{PACKAGE_NAME}.node_families.unmult.thin_edge_bypass")
         self.assertTrue(policy.is_near_black_background(torch.full((3,), 16 / 255)))
         self.assertFalse(policy.is_near_black_background(torch.tensor([0., 0., 17 / 255])))
         self.assertFalse(policy.is_near_black_background(None))
