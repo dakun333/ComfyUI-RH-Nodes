@@ -38,7 +38,7 @@
       ],
       "carry_hint": true,
       "despill_strength": 0,
-      "low_vram": true,
+      "low_vram": false,
       "hann_chunk": 4,
       "hann_stride": 2,
       "model_scale": 1,

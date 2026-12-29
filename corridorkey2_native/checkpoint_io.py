@@ -1,11 +1,13 @@
 """Full CorridorKey state checkpoints; configs are data and model code stays in the node."""
 from __future__ import annotations
 from collections import defaultdict
+import importlib
 import json
 import os
 from pathlib import Path
 import sys
 import time
+import types
 
 import torch
 from safetensors import safe_open
@@ -30,9 +32,15 @@ def default_checkpoint_path():
 
 def prepare_runtime(runtime_root):
     runtime_root = Path(runtime_root)
-    for path in (runtime_root, runtime_root / "third_party/MoGe"):
-        if str(path) not in sys.path:
-            sys.path.insert(0, str(path))
+    if __package__:
+        package_name = __package__ + ".runtime"
+    else:
+        package_name = "_rh_corridorkey_runtime"
+        if package_name not in sys.modules:
+            package = types.ModuleType(package_name)
+            package.__path__ = [str(runtime_root)]
+            sys.modules[package_name] = package
+    return importlib.import_module(package_name + ".corridorkey.runtime")
 
 
 def read_checkpoint_metadata(path):
@@ -74,8 +82,7 @@ def convert_checkpoint(runtime_root, destination, progress=print, overwrite=Fals
             read_checkpoint_metadata(destination)
             return {"checkpoint": str(destination), "reused": True, "bytes": destination.stat().st_size}
         started = time.monotonic()
-        prepare_runtime(runtime_root)
-        from corridorkey import runtime as ck
+        ck = prepare_runtime(runtime_root)
         paths = ck.RuntimePaths.from_package(runtime_root)
         paths.validate()
         progress("Loading the original complete models on CPU")
@@ -147,29 +154,28 @@ def load_checkpoint(path, runtime_root=None, device="cuda"):
     path = Path(path).resolve()
     metadata = read_checkpoint_metadata(path)
     runtime_root = Path(runtime_root or ROOT / "runtime")
-    prepare_runtime(runtime_root)
-    from corridorkey.model import CorridorKeyV3
-    from corridorkey.foundations import build_cradio_from_config
-    from corridorkey.rvm import RVMVideoSiamMAE
-    from moge.model.v2 import MoGeModel
+    ck = prepare_runtime(runtime_root)
+    foundations = importlib.import_module(ck.__package__ + ".foundations")
+    rvm = importlib.import_module(ck.__package__ + ".rvm")
+    moge_module = importlib.import_module(ck.__package__.rsplit(".", 1)[0] + ".third_party.MoGe.moge.model.v2")
 
     foundation_config = json.loads(metadata["foundation_config"])
     cradio_config = foundation_config["cradio"]
     # Never interpret pretrained/initial-checkpoint paths embedded in a model config as downloads.
     cradio_config["args"]["pretrained"] = False
     cradio_config["args"]["initial_checkpoint"] = None
-    moge = MoGeModel(**foundation_config["moge"])
+    moge = moge_module.MoGeModel(**foundation_config["moge"])
     moge.enable_pytorch_native_sdpa()
     models = {
         "moge": moge,
-        "cradio": build_cradio_from_config(cradio_config, runtime_root / "third_party/C-RADIO"),
-        "rvm": RVMVideoSiamMAE(variant=foundation_config["rvm"]["variant"]),
+        "cradio": foundations.build_cradio_from_config(cradio_config, runtime_root / "third_party/C-RADIO"),
+        "rvm": rvm.RVMVideoSiamMAE(variant=foundation_config["rvm"]["variant"]),
     }
     config = json.loads(metadata["model_config"])
     config.update(device="cpu", gradient_checkpoint=False, stage1_recurrent_64_sites=(),
                   cradio_repo=str(runtime_root / "third_party/C-RADIO"), moge_checkpoint=None,
                   rvm_ckpt=None, foundation_stats_path=None, foundation_models=models)
-    model = CorridorKeyV3(**config)
+    model = ck.CorridorKeyV3(**config)
     state = load_file(str(path), device="cpu")
     model.load_state_dict(state, strict=True, assign=True)
     del state

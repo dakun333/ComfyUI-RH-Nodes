@@ -15,7 +15,7 @@
       "fps": 24,
       "carry_hint": true,
       "despill_strength": 0,
-      "low_vram": true,
+      "low_vram": false,
       "hann_chunk": 2,
       "hann_stride": 1,
       "model_scale": 0.5,

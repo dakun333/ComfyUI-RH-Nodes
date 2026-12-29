@@ -30,6 +30,14 @@ IMAGE批次是一段连续序列，每次调用重置历史；无关图片关闭
 
 alpha_shrink/alpha_feather默认0/0，按原生像素执行连续灰度腐蚀再高斯羽化，同步修改Mask/RGBA/棋盘；不改变前景RGB或预测历史。enable_alpha_unmult默认False，关闭时RGB保留原输入；开启后multilevel（默认）使用PyMatting邻域前景/背景估计，legacy_q保留原Mask-Guided Q薄边保护。颜色恢复用最终Alpha，但历史仍使用原始预测；不保证复杂低Alpha颜色真值。
 
+### 模型生命周期（1.11.1）
+
+IMAGE 与原生 VIDEO 去背统一默认 `offload_after=False`：成功后保留加载节点输出的模型和 patcher，显存允许时热驻留，其他模型需要显存时由 ComfyUI 管理器卸载。卸载后可直接复用 CPU 模型，无需重读权重、重建网络；加载节点缓存被清除/驱逐、重启后才需重新构建。
+
+仍保留 `offload_after=True` 的显式选择：结束后主动卸载到 CPU，但不删除模型。已有工作流保存的 True 继续生效，想采用新默认需手动关闭。异常/取消时无论该选项值都卸载并清理激活；每个新视频重置时序历史，不缓存前一视频的输入/预测。
+
+GPU 热驻留不是保证：ComfyUI 启动参数、其他节点和平台清理策略仍可卸载模型。`run_info.model_reused` 表示复用模型对象，不代表权重一直位于 GPU。私有 checkpoint 校验、模型精度与图像计算不变。
+
 ## 视频内存与保存
 
 文件VIDEO的RGB批次超过1GiB时逐帧解码到FP32磁盘映射，共享RGB/RGBA存储；全部帧保持同一次时序调用。RGBA+棋盘约帧数×宽×高×28字节，另需2GiB临时盘余量，映射页仍占RAM。Windows稀疏文件和delete-on-close保留，结果/view引用释放后回收；音频超过10分钟需先Video Slice。文件型VFR拒绝，先转CFR。

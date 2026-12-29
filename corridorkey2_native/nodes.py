@@ -1,14 +1,9 @@
-"""Lightweight ComfyUI bridge; never import CorridorKey/transformers in the host."""
+"""ComfyUI bridge; heavyweight models are loaded only on actual execution."""
 from __future__ import annotations
-import json
 import math
-import os
 from pathlib import Path, PureWindowsPath
 import shutil
-import subprocess
-import sys
 import tempfile
-import threading
 import time
 import uuid
 
@@ -20,9 +15,9 @@ from .checkpoint_io import BUNDLE_FILENAME
 from .alpha import adjust_alpha, validate_alpha_settings
 from .color import checker_preview, linear_to_srgb
 from .video_io import MattingOutputBuffer, resolve_media, validate_output_mode
+from .model_cache import ModelCache
 
 ROOT = Path(__file__).resolve().parent
-_RUN_LOCK = threading.Lock()
 
 
 def checkpoint_options():
@@ -74,20 +69,13 @@ def validate_inputs(images, hint_mask, fps, hann_chunk, hann_stride, model_scale
     return hint_mask
 
 
-def terminate_worker(process):
-    """Terminate only this worker's process tree (Windows venv launchers spawn a child)."""
-    if process.poll() is None:
-        if os.name == "nt":
-            taskkill = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "taskkill.exe"
-            subprocess.run([str(taskkill), "/PID", str(process.pid), "/T", "/F"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False)
-        if process.poll() is None:
-            process.kill()
-    process.wait(timeout=30)
-
-
 class CorridorKey2Native(io.ComfyNode):
+    _model_cache = ModelCache()
+
+    def __init__(self):
+        super().__init__()
+        self._model_cache.attach(self)
+
     @classmethod
     def define_schema(cls):
         return io.Schema(
@@ -95,6 +83,7 @@ class CorridorKey2Native(io.ComfyNode):
             display_name="纯色底去背（宿主依赖版）",
             category="RH-Nodes/matting",
             description=("CorridorKey 2.0 with unchanged ComfyUI dependencies. "
+                          "Runs in the ComfyUI process with ModelPatcher-managed loading/offloading. "
                          "Existing utils3d is tried first; bundled source is used only when absent. "
                          "Select the CorridorKey full checkpoint from ComfyUI checkpoints. "
                          "Connect IMAGE or VIDEO, not both. Only the selected output mode is computed."),
@@ -103,7 +92,8 @@ class CorridorKey2Native(io.ComfyNode):
                 io.Boolean.Input("carry_hint", default=True),
                 io.Float.Input("despill_strength", default=0.0, min=0.0, max=1.0, step=0.05,
                                tooltip="Extra despill; 0 preserves predicted clean foreground colors."),
-                io.Boolean.Input("low_vram", default=True),
+                io.Boolean.Input("low_vram", default=False,
+                                 tooltip="显存紧张时分阶段卸载；默认保留可复用模型，由 ComfyUI 按需管理显存。"),
                 io.Int.Input("hann_chunk", default=4, min=1, max=128),
                 io.Int.Input("hann_stride", default=2, min=1, max=128),
                 io.Float.Input("model_scale", default=1.0, min=0.1, max=1.0, step=0.05),
@@ -131,12 +121,13 @@ class CorridorKey2Native(io.ComfyNode):
 
     @classmethod
     def execute(cls, images=None, fps=24.0, carry_hint=True, despill_strength=0.0,
-                low_vram=True, hann_chunk=4, hann_stride=2, model_scale=1.0, seed=0,
+                low_vram=False, hann_chunk=4, hann_stride=2, model_scale=1.0, seed=0,
                 hint_mask=None, hint_quality=0.95, invert_hint_mask=False, temp_directory="",
                 video=None, output_mode="images", checkpoint=BUNDLE_FILENAME,
                 alpha_shrink=0, alpha_feather=0.0):
         from comfy import model_management as mm
         from comfy.utils import ProgressBar
+        from .host_inference import RUN_LOCK, run_in_process
         validate_output_mode(output_mode)
         validate_alpha_settings(alpha_shrink, alpha_feather)
         checkpoint_path = resolve_checkpoint(checkpoint)
@@ -153,19 +144,16 @@ class CorridorKey2Native(io.ComfyNode):
                     "hann_chunk": int(hann_chunk), "hann_stride": int(hann_stride),
                     "model_scale": float(model_scale), "seed": int(seed),
                     "hint_quality": float(hint_quality), "invert_hint_mask": bool(invert_hint_mask)}
-        # Never retain another model behind ComfyUI's back. Release models managed by ComfyUI only.
-        while not _RUN_LOCK.acquire(timeout=0.25):
+        while not RUN_LOCK.acquire(timeout=0.25):
             mm.throw_exception_if_processing_interrupted()
         try:
             mm.throw_exception_if_processing_interrupted()
-            mm.unload_all_models()
-            mm.soft_empty_cache()
             parent = Path(temp_directory).expanduser().resolve() if temp_directory.strip() else None
             if parent:
                 parent.mkdir(parents=True, exist_ok=True)
             disk_parent = parent or Path(tempfile.gettempdir())
             n, h, w, _ = images.shape
-            # Input/result EXRs + .npy + foundation scratch. This is a conservative estimate.
+            # Float32 input/results + foundation scratch, conservatively estimated.
             estimated_temp = n * h * w * 64 + 512 * 1024**2
             if shutil.disk_usage(disk_parent).free < estimated_temp:
                 raise RuntimeError(f"Not enough temp disk space at {disk_parent}. "
@@ -177,51 +165,8 @@ class CorridorKey2Native(io.ComfyNode):
             log_path = logs / (time.strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:8] + ".log")
             with tempfile.TemporaryDirectory(prefix="corridorkey2_", dir=parent) as tmp:
                 directory = Path(tmp)
-                rgb = images[..., :3].detach().to(device="cpu", dtype=torch.float32).contiguous().numpy()
-                np.save(directory / "images.npy", np.clip(rgb, 0.0, 1.0), allow_pickle=False)
-                del rgb
-                if hint_mask is not None:
-                    hint = hint_mask.detach().to(device="cpu", dtype=torch.float32).numpy()
-                    hint = np.clip(hint, 0.0, 1.0)
-                    if invert_hint_mask:
-                        hint = 1.0 - hint
-                    np.save(directory / "hints.npy", hint, allow_pickle=False)
-                    del hint
-                (directory / "job.json").write_text(json.dumps({"settings": settings, "checkpoint": str(checkpoint_path)}), encoding="utf-8")
-                environment = os.environ.copy()
-                environment.pop("PYTHONPATH", None)
-                environment["PYTHONUNBUFFERED"] = "1"
-                environment["PYTHONIOENCODING"] = "utf-8"
-                command = [sys.executable, "-I", "-u", str(ROOT / "worker.py"),
-                           "--job", str(directory / "job.json")]
-                print(f"[CorridorKey2] Starting CUDA worker with unchanged ComfyUI dependencies; log: {log_path}", flush=True)
-                with log_path.open("w", encoding="utf-8") as log:
-                    process = subprocess.Popen(command, cwd=ROOT, env=environment, stdout=log,
-                                               stderr=subprocess.STDOUT,
-                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                    last_percent, last_message = -1, None
-                    try:
-                        while process.poll() is None:
-                            mm.throw_exception_if_processing_interrupted()
-                            try:
-                                state = json.loads((directory / "status.json").read_text(encoding="utf-8"))
-                                percent = max(last_percent, int(state["progress"]))
-                                if percent != last_percent:
-                                    progress.update_absolute(percent)
-                                    last_percent = percent
-                                if state["message"] != last_message:
-                                    print(f"[CorridorKey2] {state['message']}", flush=True)
-                                    last_message = state["message"]
-                            except (OSError, ValueError, KeyError):
-                                pass
-                            time.sleep(0.3)
-                    except BaseException:
-                        terminate_worker(process)
-                        raise
-                if process.returncode != 0:
-                    detail = log_path.read_text(encoding="utf-8", errors="replace")[-16000:]
-                    raise RuntimeError(f"CorridorKey2 worker failed (exit {process.returncode}).\n"
-                                       f"Log: {log_path}\n{detail}")
+                report = run_in_process(directory, images, hint_mask, settings, progress, log_path,
+                                        checkpoint_path=checkpoint_path, model_cache=cls._model_cache)
                 mm.throw_exception_if_processing_interrupted()
                 linear_rgba = np.load(directory / "linear_rgba.npy", mmap_mode="r", allow_pickle=False)
                 outputs = MattingOutputBuffer(output_mode, n, h, w, frame_rate, audio, source_metadata)
@@ -234,7 +179,6 @@ class CorridorKey2Native(io.ComfyNode):
                         a = adjust_alpha(a, alpha_shrink, alpha_feather)
                         fg = np.clip(linear_to_srgb(linear), 0.0, 1.0)
                         outputs.write(i, fg, a, lambda: checker_preview(linear, a))
-                    report = json.loads((directory / "report.json").read_text(encoding="utf-8"))
                     report["log_path"] = str(log_path)
                     report["node_directory"] = str(ROOT)
                     report["input_kind"] = input_kind
@@ -249,6 +193,11 @@ class CorridorKey2Native(io.ComfyNode):
                     del linear_rgba
                 progress.update_absolute(100)
                 return io.NodeOutput(*outputs.finish(report))
+        except BaseException:
+            # Output conversion/cancellation can fail after run_in_process has
+            # succeeded. Retain weights, but do not leave a failed job resident.
+            if cls._model_cache.entry is not None:
+                cls._model_cache.entry.offload()
+            raise
         finally:
-            _RUN_LOCK.release()
-            mm.soft_empty_cache()
+            RUN_LOCK.release()
