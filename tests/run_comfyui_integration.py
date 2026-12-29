@@ -70,6 +70,8 @@ def main():
             "VRMBG3V6LoadVideo",
             "VRMBG3V6SaveVideo",
             "VRMBG3V6MattingVideo",
+            "TransparentCanvasSplit",
+            "TransparentCanvasParticleReorder",
         }
         registered = set(package.NODE_CLASS_MAPPINGS)
         if not expected <= registered:
@@ -106,6 +108,18 @@ def main():
         if loader.IS_CHANGED(checkpoint.name) != (checkpoint.stat().st_size, checkpoint.stat().st_mtime_ns):
             raise RuntimeError("VRMBG3 cache identity does not match the resolved checkpoint")
 
+        split_cls = package.NODE_CLASS_MAPPINGS['TransparentCanvasSplit']
+        reorder_cls = package.NODE_CLASS_MAPPINGS['TransparentCanvasParticleReorder']
+        sprites = torch.zeros(2, 32, 48, 4)
+        sprites[:, 4:12, 4:12] = torch.tensor([.8, .2, .1, 1.])
+        sprites[:, 20:28, 36:44] = torch.tensor([.1, .6, .8, 1.])
+        pieces, layout = split_cls.execute(sprites, {'mode': '粒子型', 'alpha_threshold': 193, 'padding': 0}, full_canvas=True).result
+        ordered = reorder_cls.execute(pieces, [layout], [1.]).result[0]
+        if len(ordered) != 4 or not torch.equal(ordered[0] + ordered[1], sprites[:1]):
+            raise RuntimeError('Transparent particle split/reorder roundtrip failed')
+        grid = split_cls.execute(sprites[:1], {'mode': '网格型', 'rows': 2, 'columns': 2}).result[0]
+        if len(grid) != 4 or not torch.equal(grid[0], sprites[:1, :16, :24]):
+            raise RuntimeError('Transparent grid split failed')
         yy, xx = np.mgrid[:160, :192]
         direction = np.array([.3, -.6, .8]); direction /= np.linalg.norm(direction)
         waves = np.cos(2*np.pi*48*xx/192) + .7*np.cos(2*np.pi*48*yy/160)
@@ -161,6 +175,11 @@ def main():
             raise RuntimeError("Destripe returned unexpected batch outputs")
         # Exercise the real standard LoadImage -> destripe -> SaveImage alpha path.
         import nodes as comfy_nodes
+        saved_sprites = comfy_nodes.SaveImage().save_images(torch.cat(ordered), filename_prefix='e2e/particles')
+        sprite_entry = saved_sprites['ui']['images'][0]
+        with Image.open(output_directory / sprite_entry['subfolder'] / sprite_entry['filename']) as png:
+            if png.mode != 'RGBA' or not np.array_equal(np.asarray(png)[..., 3], np.rint(ordered[0][0, ..., 3].numpy() * 255).astype(np.uint8)):
+                raise RuntimeError('Transparent sprite Alpha save failed')
         bbox_image = torch.full((1, 64, 96, 3), .5)
         bbox_mask = torch.zeros_like(bbox_image)
         bbox_mask[:, 16:48, 48:80] = 1
@@ -289,7 +308,8 @@ def main():
                   "reference_v08_low_similarity_fallback_saved": True,
                   "reference_v08_low_foreground_fallback_saved": True,
                   "bbox_crop_region_mask_saved": True,
-                  "y367_cf1_protected_executed": True}
+                  "y367_cf1_protected_executed": True,
+                  "transparent_canvas_split_reorder_alpha_saved": True}
             )
         )
 

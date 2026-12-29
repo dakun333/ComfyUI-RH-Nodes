@@ -314,6 +314,12 @@ VRMBG文件VIDEO超过1GiB RGB采用逐帧解码+FP32磁盘映射，保留全部
 
 VRMBG3 的 IMAGE / 原生 VIDEO 去背统一默认 `offload_after=False`，同样采用“保留模型、尽量热驻留、管理器按需卸载”。显式开启仍主动搬回 CPU 并保留模型；已有工作流的 True 不强制覆盖。每个视频独立重置历史，失败时清理激活并卸载。详见 [VRMBG3 说明](vrmbg3_v6/README.md)。
 
+## 透明图拆分 / 粒子重组（1.12.0）
+
+新增两个独立 V3 节点，分类 `RH-Nodes/matting`：**透明图拆分**（`TransparentCanvasSplit`）按网格或 Alpha 连通区域拆成 RGBA 列表；**粒子重组**（`TransparentCanvasParticleReorder`）读取粒子布局，调整相对间距并预览。支持批次、小画布/完整画布；保留源 ID、参数、默认值、输出和算法，不新增依赖或模型。
+
+透明 mask 使用 Load Image 的白色=透明约定；去背节点的前景 MASK 需先反相。原独立插件不应与 RH-nodes 同时启用，以免同名 ID 重复注册。输入输出、阈值、自动网格限制、示例和 MIT 授权见 [模块说明](transparent_canvas_split/README.md)。
+
 ## 验证
 
 使用 ComfyUI 的 Python 并在仓库目录运行：

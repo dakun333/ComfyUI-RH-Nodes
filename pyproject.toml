@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "comfyui-rh-nodes"
-version = "1.11.1"
-description = "A maintained ComfyUI image-node collection with restoration, matting, color matching, outlines, and BBOX tools."
+version = "1.12.0"
+description = "A maintained ComfyUI image-node collection with restoration, matting, transparent canvas splitting, color matching, outlines, and BBOX tools."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
@@ -47,6 +47,7 @@ packages = [
   "comfyui_rh_nodes.vrmbg3_v6.vendor",
   "comfyui_rh_nodes.vrmbg3_v6.vendor.bria_vrmbg3",
   "comfyui_rh_nodes.vrmbg3_v6.vendor.mekajiki_unmult",
+  "comfyui_rh_nodes.transparent_canvas_split",
 ]
 
 [tool.setuptools.package-dir]
@@ -66,6 +67,7 @@ comfyui_rh_nodes = "."
 "comfyui_rh_nodes.vrmbg3_v6.vendor" = "vrmbg3_v6/vendor"
 "comfyui_rh_nodes.vrmbg3_v6.vendor.bria_vrmbg3" = "vrmbg3_v6/vendor/bria_vrmbg3"
 "comfyui_rh_nodes.vrmbg3_v6.vendor.mekajiki_unmult" = "vrmbg3_v6/vendor/mekajiki_unmult"
+"comfyui_rh_nodes.transparent_canvas_split" = "transparent_canvas_split"
 
 [tool.setuptools.package-data]
 "comfyui_rh_nodes" = ["web/*.js"]
@@ -78,6 +80,7 @@ comfyui_rh_nodes = "."
 "comfyui_rh_nodes.vrmbg3_v6" = ["*.md", "*.json", "example_workflows/*.json"]
 "comfyui_rh_nodes.vrmbg3_v6.vendor.bria_vrmbg3" = ["*.json", "README.md"]
 "comfyui_rh_nodes.vrmbg3_v6.vendor.mekajiki_unmult" = ["SOURCE.json"]
+"comfyui_rh_nodes.transparent_canvas_split" = ["*.md", "source_snapshot.json", "example_workflows/*.json", "example_workflows/*.png"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.pyc", "*.pyo", "__pycache__/*", "*.safetensors", "*.pt", "*.pth", "*.ckpt", "*.bin", "*.onnx"]

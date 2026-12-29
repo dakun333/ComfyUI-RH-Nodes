@@ -1,0 +1,11 @@
+{
+  "source": "ComfyUI-Transparent-Canvas-Split local file snapshot",
+  "snapshot_date": "2026-12-29",
+  "git_repository": false,
+  "license": "User confirmed MIT integration and redistribution on 2026-12-29",
+  "files_sha256": {
+    "__init__.py": "fa26561df211186b158e318ffb0ac80abc5a60c46ccde06d6954c86f7b41a8c2",
+    "example_workflows/transparent_split_demo.png": "e9acd8301d6c5c57ba9a18019f3add1651937d5e9f0930e87409b06c4b0fd6c6",
+    "example_workflows/透明图拆分示例.json": "f8c40c26eb4303c9053d05d81792ff624a619b18b60979602d3c7b34233189f5"
+  }
+}

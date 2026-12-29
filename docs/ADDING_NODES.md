@@ -50,6 +50,7 @@
 | `y367_destripe/` | `Y367CF1ProtectedDestripe` |
 | `corridorkey2_native/` | `CorridorKey2Native` |
 | `vrmbg3_v6/` | `VRMBG3V6Loader`、`VRMBG3V6Matting`、`VRMBG3V6LoadVideo`、`VRMBG3V6SaveVideo`、`VRMBG3V6MattingVideo` |
+| `transparent_canvas_split/` | `TransparentCanvasSplit`、`TransparentCanvasParticleReorder` |
 
 Native CorridorKey2 在 ComfyUI 主进程复用宿主依赖，通过 ModelPatcher 管理基础模型及 Stage1/2，不创建私有环境；完整 checkpoint 位于 ComfyUI checkpoints。VRMBG3使用ModelPatcher及单独取得的私有checkpoint。两个模块禁止提交权重，根.gitignore/打包排除并行维护；VRMBG预览JS在根web/统一导出，保持节点ID与前端匹配。
 

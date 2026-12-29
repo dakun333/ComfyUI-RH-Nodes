@@ -138,6 +138,15 @@ try:
 except Exception as exc:
     _IMPORT_ERRORS.append(f"VRMBG3 V6: {exc}")
 
+try:
+    from .transparent_canvas_split import (
+        NODE_CLASS_MAPPINGS as _TRANSPARENT_SPLIT_MAPPINGS,
+        NODE_DISPLAY_NAME_MAPPINGS as _TRANSPARENT_SPLIT_DISPLAY_MAPPINGS,
+    )
+    _register(_TRANSPARENT_SPLIT_MAPPINGS, _TRANSPARENT_SPLIT_DISPLAY_MAPPINGS)
+except Exception as exc:
+    _IMPORT_ERRORS.append(f"Transparent Canvas Split: {exc}")
+
 WEB_DIRECTORY = "./web"
 
 if _IMPORT_ERRORS:
@@ -146,4 +155,4 @@ if _IMPORT_ERRORS:
         print(f"  - {error}")
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
-__version__ = "1.11.1"
+__version__ = "1.12.0"

@@ -1,5 +1,9 @@
 # Third-Party Notices
 
+## 透明图拆分 / 粒子重组（1.12.0）
+
+来自 `ComfyUI-Transparent-Canvas-Split` 的 2026-12-29 本地文件快照；源目录不是独立 Git 仓库，无 README/许可证或远端信息，不将父目录的 Git 提交当作来源版本。贡献者已明确确认有权公开再分发，并授权按本仓库根 MIT 许可证集成。保留节点 ID、接口和算法，仅调整 RH 分类及注册；源文件和示例 SHA-256 记录在 `transparent_canvas_split/source_snapshot.json`。NumPy/Pillow/SciPy/PyTorch 和宿主 ComfyUI API 的许可仍各自适用，不新增二进制依赖或模型。
+
 ## Native CorridorKey2 与 VRMBG3-V6（1.10.0）
 
 两模块来自2026-11-27本地文件快照，源码原哈希保留在各自source_snapshot.json，均不包含模型权重。贡献者确认Native版的完整上游源码及封装再分发授权，以及BRIA源码此次公开集成/再分发授权；自写VRMBG封装与legacy_q算法授权MIT。
